@@ -1,0 +1,10 @@
+#!/bin/sh
+# Changes reach main only through a pull request that Paul merges (AGENTS.md -> "Pull requests").
+# Turned on by `npm install` (the "prepare" script sets core.hooksPath to .githooks).
+while read -r local_ref local_sha remote_ref remote_sha; do
+  if [ "$remote_ref" = "refs/heads/main" ]; then
+    echo "Push til main er stoppet: lag en gren og åpne en pull request (se README.md)." >&2
+    exit 1
+  fi
+done
+exit 0
