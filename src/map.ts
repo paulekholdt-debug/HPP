@@ -18,6 +18,12 @@ export const GYM_FLOOR = -13;
 export const WALL_BARS = -14;
 /** The police station: the bars of the cell. */
 export const BARS = -15;
+/** The bus stop on the street and on every place the bus goes. */
+export const BUS_STOP = -16;
+/** The playground: a slide and a swing. The swimming hall: its tiled floor. */
+export const SLIDE = -17;
+export const SWING = -18;
+export const POOL_FLOOR = -19;
 /** The park fence: along the top or bottom, along a side, a corner, a gate post. */
 export const FENCE_H = -6;
 export const FENCE_V = -7;
@@ -231,6 +237,9 @@ export function buildStreet(): { map: TileMap; spots: Spot[] } {
   facade(m, 28, 33, 30, "betong", [30]);
   tree(m, 46, 31);
 
+  // The bus stop by the school yard.
+  thing(m, 26, 11, BUS_STOP);
+
   // A ring of trees around it all. The top row stands one tile in, so its crowns are on the map.
   for (let x = 0; x < W; x++) {
     if (x >= 20 && x <= 26) continue;
@@ -252,6 +261,7 @@ export function buildStreet(): { map: TileMap; spots: Spot[] } {
     { id: "kiosk", x: 31, y: 24, label: "Kiosken" },
     { id: "school", x: 37, y: 6, label: "Gå inn på skolen" },
     { id: "police", x: 30, y: 30, label: "Politistasjonen" },
+    { id: "bus", x: 26, y: 11, label: "Bussholdeplassen" },
   ];
   return { map: m, spots };
 }
@@ -319,6 +329,71 @@ export function buildPolice(): { map: TileMap; spots: Spot[] } {
   thing(m, 7, H - 1, T.greyDoor);
   const spots: Spot[] = [{ id: "leavePolice", x: 7, y: H - 1, label: "Gå ut i gata" }];
   return { map: m, spots };
+}
+
+/** A fence all round the map (the playground), with a gap at the bottom from x0 to x1. */
+function fenceRound(m: TileMap, x0: number, x1: number): void {
+  for (let y = 0; y < m.h; y++) {
+    for (let x = 0; x < m.w; x++) {
+      const side = x === 0 || x === m.w - 1, end = y === 0 || y === m.h - 1;
+      if (!side && !end) continue;
+      if (y === m.h - 1 && x >= x0 && x <= x1) continue;
+      thing(m, x, y, side && end ? FENCE_C : side ? FENCE_V : FENCE_H);
+    }
+  }
+}
+
+/** Walls round an indoor map. */
+function walls(m: TileMap): void {
+  for (let x = 0; x < m.w; x++) { thing(m, x, 0, WALL); thing(m, x, m.h - 1, WALL); }
+  for (let y = 0; y < m.h; y++) { thing(m, 0, y, WALL); thing(m, m.w - 1, y, WALL); }
+}
+
+/** The playground (by bus): a sandbox, a slide, swings, benches, a fence with the bus stop in the gap. */
+export function buildPlayground(): { map: TileMap; spots: Spot[] } {
+  const W = 22, H = 14;
+  const m = blank(W, H, T.grass);
+  fenceRound(m, 9, 12);
+  ninePatch(m, 3, 3, 8, 7, T.yard);
+  thing(m, 14, 2, SLIDE);
+  thing(m, 15, 2, SLIDE);
+  for (const x of [17, 18, 19]) thing(m, x, 2, SWING);
+  thing(m, 7, 9, T.bench);
+  thing(m, 9, 9, T.bench);
+  thing(m, 10, 9, T.bin);
+  tree(m, 2, 11);
+  tree(m, 19, 11);
+  tree(m, 12, 7);
+  thing(m, 10, 12, BUS_STOP);
+  return { map: m, spots: [{ id: "busBack", x: 10, y: 12, label: "Ta bussen tilbake" }] };
+}
+
+/** The shopping centre (by bus): shop windows along the top, a fountain, benches, glass doors out to the bus. */
+export function buildMall(): { map: TileMap; spots: Spot[] } {
+  const W = 24, H = 14;
+  const m = blank(W, H, T.sidewalk);
+  walls(m);
+  const front = [T.shopWindow[0], T.shopWindow[1], T.shopWindow[2], T.glassDoor];
+  for (let x = 1; x < W - 1; x++) thing(m, x, 1, front[(x - 1) % 4]);
+  ninePatch(m, 10, 6, 13, 8, T.water, true);
+  for (const x of [5, 6, 17, 18]) thing(m, x, x < 10 ? 6 : 9, T.bench);
+  thing(m, 9, 6, T.bin);
+  thing(m, 14, 8, T.bin);
+  smallTree(m, 2, 4);
+  smallTree(m, 21, 4);
+  thing(m, 11, H - 1, T.glassDoor);
+  return { map: m, spots: [{ id: "busBack", x: 11, y: H - 1, label: "Gå ut til bussen" }] };
+}
+
+/** The swimming hall (by bus): a pool in the middle, tiles round it, the door out at the bottom. */
+export function buildPool(): { map: TileMap; spots: Spot[] } {
+  const W = 22, H = 12;
+  const m = blank(W, H, POOL_FLOOR);
+  walls(m);
+  ninePatch(m, 5, 4, 16, 8, T.water, true);
+  for (const x of [7, 8, 13, 14]) thing(m, x, 1, T.bench);
+  thing(m, 10, H - 1, T.glassDoor);
+  return { map: m, spots: [{ id: "busBack", x: 10, y: H - 1, label: "Gå ut til bussen" }] };
 }
 
 /** The cell door in the police station: the bar tile that opens. */

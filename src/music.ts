@@ -1,3 +1,5 @@
+import { settings } from "./settings";
+
 // Background music while you play. The file is public/audio/lokal/musikk.mp3, which git ignores: music we may
 // not share stays on your own computer. Without the file the game is silent, nothing else changes.
 
@@ -17,6 +19,7 @@ export class Music {
 
   /** Call every frame: true while the music should play (in the street, the cellar, a prank). */
   want(on: boolean): void {
+    this.audio.volume = 0.35 * settings.music;
     if (on === this.wanted) return;
     this.wanted = on;
     this.apply();

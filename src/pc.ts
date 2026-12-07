@@ -8,6 +8,8 @@ import { drawIcon } from "./icons";
 export interface PcHost {
   kroner(): number;
   mistanke(): number;
+  /** The stage you are on (wares open by stage). */
+  stage(): number;
   has(item: Item): boolean;
   /** Pay for a ware and deliver it. */
   buy(w: Ware): void;
@@ -100,6 +102,7 @@ export class Pc {
   /** Why a ware cannot be bought now, or null. */
   private cannot(w: Ware): string | null {
     if (w.soon) return `${w.name} kommer snart.`;
+    if (w.stage && this.host.stage() < w.stage) return `${w.name} kan bestilles fra trinn ${w.stage}.`;
     if (w.item && this.host.has(w.item)) return `Du har allerede ${w.name.toLowerCase()}.`;
     if (w.calm && this.host.mistanke() === 0) return "Ingen mistenker deg nå. Spar pengene.";
     if (this.host.kroner() < w.price) return `Du har ikke råd. Du har ${this.host.kroner()} kr.`;
@@ -177,14 +180,14 @@ export class Pc {
     text(g, "Lave priser. Evig pris.", x + w - 20, y + 40, 16, "#fee2e2", "right");
     text(g, `Du har ${this.host.kroner()} kr`, x + 20, y + 92, 16, "#1c1917", "left", true);
     text(g, "Levering på døra innen ett sekund", x + w - 20, y + 92, 13, "#78716c", "right");
-    // the wares
-    const gap = 16, n = WARES.length;
-    const cw = Math.min(190, (w - 40 - gap * (n - 1)) / n), ch = Math.min(h - 170, cw * 1.45);
-    const left = x + (w - (cw * n + gap * (n - 1))) / 2, top = y + 112;
+    // the wares, in rows of up to five
+    const gap = 12, n = WARES.length, cols = Math.min(5, n), rows = Math.ceil(n / cols);
+    const cw = Math.min(170, (w - 40 - gap * (cols - 1)) / cols), ch = Math.min((h - 150 - gap * (rows - 1)) / rows, cw * 1.9);
+    const left = x + (w - (cw * cols + gap * (cols - 1))) / 2, top = y + 106;
     WARES.forEach((ware, i) => {
-      const cx = left + i * (cw + gap);
-      this.wareCard(g, ware, cx, top, cw, ch, i === this.sel);
-      this.host.addHit(cx, top, cw, ch, () => this.pick(i));
+      const cx = left + (i % cols) * (cw + gap), cy = top + Math.floor(i / cols) * (ch + gap);
+      this.wareCard(g, ware, cx, cy, cw, ch, i === this.sel);
+      this.host.addHit(cx, cy, cw, ch, () => this.pick(i));
     });
     // the line at the bottom
     g.fillStyle = "#e7e5e4"; g.fillRect(x, y + h - 30, w, 30);
@@ -196,22 +199,23 @@ export class Pc {
     const owned = !!w.item && this.host.has(w.item);
     g.fillStyle = "#fff"; g.beginPath(); g.roundRect(x, y, cw, ch, 6); g.fill();
     g.strokeStyle = sel ? "#facc15" : "#d6d3d1"; g.lineWidth = sel ? 4 : 2; g.stroke();
-    const p = Math.floor((cw * 0.42) / 12);
-    g.globalAlpha = w.soon ? 0.4 : 1;
-    drawIcon(g, w.icon, x + (cw - 12 * p) / 2, y + 16, p);
+    const locked = !!w.soon || (!!w.stage && this.host.stage() < w.stage);
+    const p = Math.max(2, Math.floor(Math.min(cw * 0.3, ch * 0.22) / 12));
+    g.globalAlpha = locked ? 0.4 : 1;
+    drawIcon(g, w.icon, x + (cw - 12 * p) / 2, y + 10, p);
     g.globalAlpha = 1;
-    let ty = y + 16 + 12 * p + 24;
-    for (const l of wrap(g, w.name, cw - 16, 15).slice(0, 2)) { text(g, l, x + cw / 2, ty, 15, "#1c1917", "center", true); ty += 18; }
-    ty += 2;
-    for (const l of wrap(g, w.text, cw - 20, 12).slice(0, 3)) { text(g, l, x + cw / 2, ty, 12, "#57534e", "center"); ty += 15; }
+    let ty = y + 10 + 12 * p + 18;
+    for (const l of wrap(g, w.name, cw - 16, 14).slice(0, 2)) { text(g, l, x + cw / 2, ty, 14, "#1c1917", "center", true); ty += 16; }
+    const room = Math.max(0, Math.floor((y + ch - 66 - ty) / 14) + 1);
+    for (const l of wrap(g, w.text, cw - 18, 11).slice(0, Math.min(3, room))) { text(g, l, x + cw / 2, ty, 11, "#57534e", "center"); ty += 14; }
     const have = w.card ? this.host.stock(w) : 0;
-    if (have > 0) text(g, `Du har ${have}`, x + cw / 2, y + ch - 52, 12, UI.blood, "center", true);
+    if (have > 0) text(g, `Du har ${have}`, x + cw / 2, y + ch - 44, 12, UI.blood, "center", true);
     // price tag and button
-    const label = w.soon ? "Kommer snart" : owned ? "Har den" : `${w.price} kr`;
-    const bh = 30, by = y + ch - bh - 10;
-    g.fillStyle = w.soon || owned ? "#d6d3d1" : why ? "#fca5a5" : UI.blood;
+    const label = w.soon ? "Kommer snart" : owned ? "Har den" : locked ? `Trinn ${w.stage}` : `${w.price} kr`;
+    const bh = 26, by = y + ch - bh - 8;
+    g.fillStyle = locked || owned ? "#d6d3d1" : why ? "#fca5a5" : UI.blood;
     g.beginPath(); g.roundRect(x + 10, by, cw - 20, bh, 4); g.fill();
-    text(g, label, x + cw / 2, by + 21, 15, w.soon || owned ? "#57534e" : "#fff", "center", true);
+    text(g, label, x + cw / 2, by + 18, 14, locked || owned ? "#57534e" : "#fff", "center", true);
   }
 
   private renderMail(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {

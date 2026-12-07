@@ -25,7 +25,15 @@ Dark humour, but the kids are never hurt or abused: their misery comes from loss
 - The prank scene is a card game: each prank in `PRANKS` is a card with a hand-drawn `icon` (`src/icons.ts`, 12 x 12
   pixels), a `kind` (ta, erte, lure) and a `noise` (0-2). Each kid has `weak`, `tough` and a `hint`. The damage rules
   are `damage()` in `src/game.ts`; the adult's attention is `NOISE_ALERT` (more in the school).
-- Kevin walks the street on his own (`updateKevin`, ways from `findPath` in `src/map.ts`). Panels use `box()` and the colours in `UI`, text uses `FONT` (Pixelify Sans), all in `src/draw.ts`.
+- The maps: the street, the office, the school, the police station, and the places the bus goes (`BUS` in
+  `src/content.ts`: the playground, the shopping centre, the swimming hall, each from a stage). A new place is a
+  builder in `src/map.ts` with a `busBack` spot, its name in `Area` and `PLACES` (`src/save.ts`), one entry in `BUS`,
+  and its kids and adults with that `area` (`npm test` checks every kid can be reached from the bus).
+- Helpers (`HELPERS`: Kevin on the street, Vanessa in the shopping centre) walk their map on their own
+  (`updateHelper`, ways from `findPath` in `src/map.ts`). Kids remember you (`wary`, `seen` on each kid in
+  `src/game.ts`): they keep away, call out, and a card used on them before hurts one step less.
+- The tutorial is `TUTORIAL` in `src/game.ts`, each step with its check in `updateTutorial()`. The menu (Esc) is
+  `menuRows()`; the volumes are in `src/settings.ts` (kept apart from the save). Panels use `box()` and the colours in `UI`, text uses `FONT` (Pixelify Sans), all in `src/draw.ts`.
 - `src/pc.ts`: the PC in the office. A desktop of programs (`APPS`): Rema 666 (the shop: a new ware is one entry in
   `WARES` with an icon in `src/icons.ts`; a ware with a `card` is used up), E-post (`MAILS`, with bonus jobs) and
   Nettbank.

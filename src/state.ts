@@ -22,9 +22,10 @@ export const DAYS_PER_SOUL = 45;
 /** Souls needed to reach each stage (index = stage - 1). */
 export const STAGES = [
   { navn: "Gata", sjeler: 0, opens: "" },
-  { navn: "Nabolaget", sjeler: 5, opens: "Rekrutteringen på kontoret og skoledøra er åpne." },
-  { navn: "Byen", sjeler: 12, opens: "Reklamebyrået på kontoret er åpent." },
-  { navn: "Landet", sjeler: 20, opens: "Djevelen vil snakke med deg." },
+  { navn: "Nabolaget", sjeler: 5, opens: "Skoledøra, Kevin på kontoret og bussen til lekeplassen er åpne." },
+  { navn: "Byen", sjeler: 12, opens: "Reklamebyrået, Vanessa og bussen til kjøpesenteret er åpne." },
+  { navn: "Landet", sjeler: 20, opens: "Bussen går nå helt til svømmehallen." },
+  { navn: "Toppen", sjeler: 30, opens: "Djevelen vil snakke med deg." },
 ];
 
 export function lowerMood(mood: number, by: number): number {

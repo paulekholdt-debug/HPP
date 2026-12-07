@@ -41,4 +41,5 @@ describe("time", () => {
 describe("stage", () => {
   it("starts in the street", () => expect(stage(0)).toBe(1));
   it("neighbourhood at 5 souls", () => expect(stage(5)).toBe(2));
+  it("the top at 30 souls, the devil's last call", () => expect(stage(30)).toBe(5));
 });
