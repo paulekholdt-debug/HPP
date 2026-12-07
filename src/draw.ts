@@ -157,14 +157,29 @@ export function eye(g: CanvasRenderingContext2D, x: number, y: number, r: number
   g.fillStyle = "#111"; g.beginPath(); g.arc(x, y, r * 0.35, 0, Math.PI * 2); g.fill();
 }
 
-export function box(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, border = "#facc15", fill = "rgba(17,24,39,.94)"): void {
+/** The game's colours: dark ink panels with a gold edge, parchment for cards. */
+export const UI = {
+  ink: "rgba(29,21,32,.96)",
+  ink2: "#2b2030",
+  gold: "#d4a63a",
+  parchment: "#f3e9d2",
+  blood: "#b91c1c",
+  text: "#f3e9d2",
+  muted: "#a8a29e",
+};
+export const FONT = '"Pixelify Sans", system-ui, sans-serif';
+
+/** A panel: square-ish corners, a gold edge and a thin inner line, like an old game. */
+export function box(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, border = UI.gold, fill = UI.ink): void {
   g.fillStyle = fill;
-  g.beginPath(); g.roundRect(x, y, w, h, 8); g.fill();
+  g.beginPath(); g.roundRect(x, y, w, h, 3); g.fill();
   g.strokeStyle = border; g.lineWidth = 2; g.stroke();
+  g.strokeStyle = "rgba(255,255,255,.07)"; g.lineWidth = 1;
+  g.strokeRect(x + 4.5, y + 4.5, w - 9, h - 9);
 }
 
 export function text(g: CanvasRenderingContext2D, s: string, x: number, y: number, size = 16, color = "#f9fafb", align: CanvasTextAlign = "left", bold = false): void {
-  g.font = `${bold ? "700 " : ""}${size}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+  g.font = `${bold ? "700 " : ""}${size}px ${FONT}`;
   g.fillStyle = color;
   g.textAlign = align;
   g.textBaseline = "alphabetic";
@@ -173,7 +188,7 @@ export function text(g: CanvasRenderingContext2D, s: string, x: number, y: numbe
 
 /** Break a text into lines that fit a width. */
 export function wrap(g: CanvasRenderingContext2D, s: string, width: number, size = 16): string[] {
-  g.font = `${size}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+  g.font = `${size}px ${FONT}`;
   const out: string[] = [];
   for (const para of s.split("\n")) {
     let line = "";

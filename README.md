@@ -54,6 +54,9 @@ Pikselgrafikken er Kenneys **RPG Urban Pack** (CC0, fri bruk, også kommersielt)
 `public/assets/urban.png`, lisensen i `public/assets/urban-LICENSE.txt`. Hvilken rute som er hva: `src/map.ts`
 (`TILES`) og `src/content.ts` (`SPRITES`). Takk til Kenney (www.kenney.nl).
 
+Skrifta er **Pixelify Sans** (SIL Open Font License 1.1, fri bruk, også kommersielt), lastet med
+`@fontsource/pixelify-sans`. Bildene på kortene i barne-scenen er tegnet for hånd i `src/icons.ts`.
+
 ## Lyd
 
 Stemmene i åpningsanimasjonen (`public/audio/intro/`), musikken i den (`public/audio/musikk/`) og lydeffektene (`public/audio/sfx/`) er laget med ElevenLabs (betalt Creator-abonnement, som

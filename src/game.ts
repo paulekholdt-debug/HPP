@@ -4,10 +4,11 @@ import {
   type AdultDef, type Item, type KidDef, type PrankDef,
 } from "./content";
 import {
-  MOOD_COLORS, TILE, box, coin, drawMood, drawPerson, drawTile, eye, ghost, hourglass, text, walkFrame, wrap, type Dir,
+  FONT, MOOD_COLORS, TILE, UI, box, coin, drawMood, drawPerson, drawTile, eye, ghost, hourglass, text, walkFrame, wrap, type Dir,
 } from "./draw";
 import { Cutscene } from "./cutscene";
 import { Music } from "./music";
+import { drawIcon } from "./icons";
 import { sfx } from "./sfx";
 import { CHALK, buildOffice, buildStreet, isSolid, type Spot, type TileMap } from "./map";
 import {
@@ -60,14 +61,20 @@ interface Dialog {
 
 interface PrankState {
   kid: Kid;
-  options: (PrankDef | "flee")[];
+  /** The cards in your hand: each prank once a visit. */
+  options: PrankDef[];
   sel: number;
   log: string[];
   rounds: number | null;
+  maxRounds: number;
   guardian: string | null;
   ended: boolean;
   cried: boolean;
   propGone: boolean;
+  /** Numbers that float up over the kid ("-2", "+3 kr"), with the time they appeared. */
+  pops: { text: string; color: string; at: number }[];
+  /** The banner at the end: a title and what you got or lost. */
+  result: { title: string; color: string; lines: string[] } | null;
 }
 
 interface Hit {
@@ -557,17 +564,19 @@ export class Game {
     }
     k.moving = false;
     k.dir = "down";
-    const options: (PrankDef | "flee")[] = [...PRANKS[k.def.prop]];
+    const options: PrankDef[] = [...PRANKS[k.def.prop]];
     if (k.candy) options.push(STEAL_CANDY);
-    options.push("flee");
+    const rounds = guardian ? 1 + Math.floor(Math.random() * 3) : null;
     this.prank = {
       kid: k, options, sel: 0,
-      log: [`${k.name} (${k.def.age}) ${introLine(k.def.prop)}`, "Velg hva du gjør. Hvert valg gjør humøret dårligere; hvert valg kan brukes én gang."],
-      rounds: guardian ? 1 + Math.floor(Math.random() * 3) : null,
+      log: [`${k.name} (${k.def.age}) ${introLine(k.def.prop)}`, "Spill et kort. Hvert kort kan brukes én gang."],
+      rounds, maxRounds: rounds ?? 0,
       guardian: guardian?.name ?? null,
       ended: false,
       cried: false,
       propGone: false,
+      pops: [],
+      result: null,
     };
     this.scene = "prank";
   }
@@ -579,12 +588,10 @@ export class Game {
       return;
     }
     const n = pr.options.length;
-    if (this.hit("arrowdown", "s", "arrowup", "w", "arrowright", "d", "arrowleft", "a")) sfx("blip", 0.4);
-    if (this.hit("arrowdown", "s")) pr.sel = (pr.sel + 2) % n;
-    if (this.hit("arrowup", "w")) pr.sel = (pr.sel - 2 + n) % n;
-    if (this.hit("arrowright", "d")) pr.sel = (pr.sel + 1) % n;
-    if (this.hit("arrowleft", "a")) pr.sel = (pr.sel - 1 + n) % n;
     if (this.hit("escape")) { this.flee(); return; }
+    if (n === 0) return;
+    if (this.hit("arrowright", "d")) { pr.sel = (pr.sel + 1) % n; sfx("blip", 0.4); }
+    if (this.hit("arrowleft", "a")) { pr.sel = (pr.sel - 1 + n) % n; sfx("blip", 0.4); }
     if (this.confirm()) this.doPrank(pr.sel);
   }
 
@@ -596,8 +603,8 @@ export class Game {
   private doPrank(i: number): void {
     const pr = this.prank!;
     const o = pr.options[i];
-    if (o === "flee") { this.flee(); return; }
-    if (o.needs && !this.items.has(o.needs)) { pr.log = ["Det trenger du nål på stang til. Kjøp den på lageret i kjelleren.", ""]; return; }
+    if (!o) return;
+    if (o.needs && !this.items.has(o.needs)) { pr.log = ["Det kortet trenger nål på stang.", "Kjøp den på lageret i kjelleren."]; return; }
     const k = pr.kid;
     const before = k.mood;
     k.mood = lowerMood(k.mood, o.dmg);
@@ -607,28 +614,39 @@ export class Game {
     if (o.takesProp) pr.propGone = true;
     if (o.sound) sfx(o.sound);
     if (o.kr) sfx("coin", 0.6);
+    pr.pops.push({ text: `-${before - k.mood || o.dmg}`, color: "#ef4444", at: this.time });
+    if (o.kr) pr.pops.push({ text: `+${o.kr} kr`, color: "#facc15", at: this.time + 0.25 });
     pr.options = pr.options.filter((x) => x !== o); // each prank once a visit
-    pr.sel = 0;
+    pr.sel = Math.min(i, pr.options.length - 1);
     if (k.mood === 0) {
       const kr = 2 + Math.floor(Math.random() * 5);
       this.stats = kidCried(this.stats, kr);
       sfx("cry", 0.8);
       setTimeout(() => sfx("soul", 0.8), 1200);
       k.cryTimer = CRY_SECONDS;
-      pr.log = [o.text, `${k.name} griner! Du får ${kr + (o.kr ?? 0)} kr, én sjel og ${DAYS_PER_SOUL} dager mer å leve.`];
+      pr.log = [o.text, `${k.name} griner!`];
+      pr.result = {
+        title: `${k.name} griner!`, color: UI.gold,
+        lines: [`+${kr + (o.kr ?? 0)} kr`, "+1 sjel", `+${DAYS_PER_SOUL} dager å leve`],
+      };
       pr.ended = true;
       pr.cried = true;
       this.countMission();
       return;
     }
-    pr.log = [o.text, `${change} ${MOODS[k.mood]} er ikke nok: ${k.name} må grine.`];
+    pr.log = [o.text, `${change}`];
+    if (pr.options.length === 0) pr.log = [o.text, `${change} Du har ikke flere kort: gå din vei (Esc).`];
     if (pr.rounds !== null) {
       pr.rounds--;
       if (pr.rounds <= 0) {
         k.mood = Math.min(GLAD, k.mood + 1);
         this.stats = addSuspicion(this.stats, CAUGHT_SUSPICION);
         sfx("caught", 0.7);
-        pr.log = [o.text, `${pr.guardian} snur seg og ser deg! «Hva driver du med?» Du stikker av. +${CAUGHT_SUSPICION} mistanke, og ${k.name} blir trøstet.`];
+        pr.log = [o.text, `${pr.guardian}: «Hva driver du med?»`];
+        pr.result = {
+          title: "Tatt!", color: "#ef4444",
+          lines: [`${pr.guardian} snudde seg og så deg.`, `+${CAUGHT_SUSPICION} mistanke`, `${k.name} blir trøstet (humør +1)`],
+        };
         pr.ended = true;
       }
     }
@@ -735,7 +753,7 @@ export class Game {
     if (near && !this.dialog) {
       const label = near.kind === "kid" ? (near.kid.mood === 0 ? `${near.kid.name} griner` : `Gjør ugagn mot ${near.kid.name}`) : near.spot.label;
       const s = `[E] ${label}`;
-      g.font = "700 16px system-ui, sans-serif";
+      g.font = `700 16px ${FONT}`;
       const w = g.measureText(s).width + 32;
       box(g, this.w / 2 - w / 2, this.h - 70, w, 40);
       text(g, s, this.w / 2, this.h - 44, 16, "#facc15", "center", true);
@@ -777,13 +795,15 @@ export class Game {
 
   private renderHud(): void {
     const g = this.g, s = this.stats;
-    g.fillStyle = "rgba(17,24,39,.92)";
+    g.fillStyle = "#1d1520";
     g.fillRect(0, 0, this.w, 44);
+    g.fillStyle = UI.gold;
+    g.fillRect(0, 44, this.w, 2);
     let x = 18;
     const item = (draw: () => void, label: string, color = "#f9fafb") => {
       draw();
       text(g, label, x + 16, 28, 16, color, "left", true);
-      g.font = "700 16px system-ui, sans-serif";
+      g.font = `700 16px ${FONT}`;
       x += 16 + g.measureText(label).width + 28;
     };
     item(() => coin(g, x + 4, 22, 9), `${s.kroner} kr`);
@@ -792,9 +812,9 @@ export class Game {
     eye(g, x + 4, 22, 10);
     text(g, "Mistanke", x + 20, 28, 16, "#f9fafb", "left", true);
     x += 100;
-    g.fillStyle = "#374151"; g.beginPath(); g.roundRect(x, 15, 140, 14, 4); g.fill();
+    g.fillStyle = "#3f3446"; g.fillRect(x, 15, 140, 14);
     g.fillStyle = s.mistanke > 70 ? "#ef4444" : "#facc15";
-    g.beginPath(); g.roundRect(x, 15, Math.max(4, 1.4 * s.mistanke), 14, 4); g.fill();
+    g.fillRect(x, 15, Math.max(4, 1.4 * s.mistanke), 14);
     x += 160;
     const st = stage(s.sjeler);
     if (x + 260 < this.w) {
@@ -811,7 +831,7 @@ export class Game {
       const h = 14 + lines.length * 20;
       const y = 56 + i * (h + 8);
       g.globalAlpha = Math.min(1, t.t * 2);
-      box(g, this.w / 2 - Math.min(300, this.w / 2 - 20), y, Math.min(600, this.w - 40), h, "#9ca3af");
+      box(g, this.w / 2 - Math.min(300, this.w / 2 - 20), y, Math.min(600, this.w - 40), h, UI.muted);
       lines.forEach((l, j) => text(g, l, this.w / 2, y + 24 + j * 20, 15, "#f9fafb", "center"));
       g.globalAlpha = 1;
     });
@@ -825,15 +845,15 @@ export class Game {
     const lines = d.lines.flatMap((l) => (l === "" ? [""] : wrap(g, l, W - 48, 17)));
     const H = 70 + lines.length * 24 + d.choices.length * 42 + 20;
     const x = (this.w - W) / 2, y = Math.max(60, (this.h - H) / 2);
-    const border = d.style === "devil" ? "#ef4444" : d.style === "future" ? "#d6b37a" : "#facc15";
-    const fill = d.style === "devil" ? "rgba(69,10,10,.97)" : d.style === "future" ? "rgba(41,32,20,.97)" : "rgba(17,24,39,.97)";
+    const border = d.style === "devil" ? "#ef4444" : d.style === "future" ? "#d6b37a" : UI.gold;
+    const fill = d.style === "devil" ? "rgba(69,10,10,.97)" : d.style === "future" ? "rgba(41,32,20,.97)" : UI.ink;
     box(g, x, y, W, H, border, fill);
     text(g, d.title, x + 24, y + 38, 20, border, "left", true);
     lines.forEach((l, i) => text(g, l, x + 24, y + 72 + i * 24, 17, "#f9fafb"));
     d.choices.forEach((c, i) => {
       const by = y + 72 + lines.length * 24 + 6 + i * 42;
       const sel = i === d.sel;
-      box(g, x + 20, by, W - 40, 34, sel ? border : "#4b5563", sel ? "rgba(255,255,255,.08)" : "rgba(255,255,255,.03)");
+      box(g, x + 20, by, W - 40, 34, sel ? border : "#5b4a3a", sel ? "rgba(255,255,255,.08)" : "rgba(255,255,255,.03)");
       text(g, `${sel ? "> " : ""}${c.label}`, x + 34, by + 23, 16, c.disabled ? "#6b7280" : sel ? border : "#f9fafb", "left", sel);
       this.hits.push({ x: x + 20, y: by, w: W - 40, h: 34, fn: () => this.choose(d, i) });
     });
@@ -842,10 +862,12 @@ export class Game {
   private renderPrank(): void {
     const g = this.g, pr = this.prank!, k = pr.kid;
     const W = this.w, H = this.h;
-    const bottom = Math.max(150, Math.min(190, H * 0.28));
-    const floorY = H - bottom;
-    const big = Math.min(W, H) / 4.2;
-    // background: sky, a strip of the place, ground
+    const cardW = clamp(W / 6.4, 104, 150), cardH = Math.round(cardW * 1.36);
+    const stripTop = H - Math.round(cardH * 0.78) - 34;
+    const floorY = stripTop;
+    const big = Math.min(W, H) / 4.6;
+
+    // the place: sky, a strip of the place, ground
     g.fillStyle = "#bfe3f5"; g.fillRect(0, 0, W, H);
     const t = 64;
     const back = k.def.place === "skolegard" ? 72 : 28;
@@ -856,8 +878,9 @@ export class Game {
       for (let y = floorY - big * 1.9 + 2 * t; y < floorY; y += t) drawTile(g, floor, x, y, t);
     }
     if (k.def.place === "park") { drawTile(g, 232, 40, floorY - big * 2.4, t * 2); drawTile(g, 259, 40, floorY - big * 2.4 + 2 * t, t * 2); }
-    // the kid, big
-    const kx = W * 0.68, ky = floorY - big * 0.25;
+
+    // the kid, big, with the thing they love
+    const kx = W * 0.66, ky = stripTop - cardH * 0.3;
     if (k.def.prop === "kritt" && !pr.propGone) drawTile(g, CHALK, kx - big * 0.3, ky - big * 0.35, big * 0.9);
     drawPerson(g, k.sprite, "down", 0, kx, ky, big);
     const px = big / TILE;
@@ -869,55 +892,113 @@ export class Game {
       g.fillRect(kx + 2 * px, ky - big + 7 * px + drop, px, 2 * px);
     }
     // Erling from behind
-    drawPerson(g, SPRITES.erling, "up", 0, W * 0.27, floorY + big * 0.15, big * 1.35);
+    drawPerson(g, SPRITES.erling, "up", 0, W * 0.12, stripTop + big * 0.15, big * 1.3);
 
-    // info box
-    const bw = Math.min(420, W - 40);
-    const goal = wrap(g, `Mål: få ${k.name} til å grine (humør helt ned). Da får du en sjel, penger og ${DAYS_PER_SOUL} dager mer å leve.`, bw - 40, 14);
-    const watch = pr.guardian === null
-      ? ["Ingen voksne ser på. Du har god tid."]
-      : pr.ended ? [] : wrap(g, `${pr.guardian} ser bort, men snur seg om ${pr.rounds} ${pr.rounds === 1 ? "handling" : "handlinger"}. Ser ${pr.guardian.toLowerCase()} deg: +${CAUGHT_SUSPICION} mistanke.`, bw - 40, 14);
-    const bh = 84 + (goal.length + watch.length) * 19;
-    box(g, 20, 64, bw, bh, "#f9fafb");
-    text(g, `${k.name}, ${k.def.age} år`, 40, 96, 21, "#fff", "left", true);
-    drawMood(g, k.mood, 20 + bw - 34, 104, 3);
-    text(g, "Humør", 40, 128, 14, "#d1d5db");
-    // the mood bar: one block per step, the empty ones show how far is left
-    const bx = 100, bwid = bw - 190, step = bwid / GLAD;
+    // the kid's name plate: name, mood in steps, the goal
+    const plateW = 220, plateX = clamp(kx - plateW / 2, 12, W - plateW - 12), plateY = ky - big - 96;
+    box(g, plateX, plateY, plateW, 76);
+    text(g, `${k.name}, ${k.def.age} år`, plateX + 14, plateY + 26, 18, UI.text, "left", true);
+    drawMood(g, k.mood, plateX + plateW - 24, plateY + 34, 2.4);
     for (let i = 0; i < GLAD; i++) {
-      g.fillStyle = i < k.mood ? MOOD_COLORS[k.mood] : "#374151";
-      g.beginPath(); g.roundRect(bx + i * step, 116, step - 4, 16, 4); g.fill();
+      g.fillStyle = i < k.mood ? MOOD_COLORS[k.mood] : "#3f3446";
+      g.fillRect(plateX + 14 + i * 26, plateY + 38, 22, 10);
     }
-    text(g, MOODS[k.mood], bx + bwid + 8, 129, 14, "#fff", "left", true);
-    let ly = 156;
-    for (const l of goal) { text(g, l, 40, ly, 14, "#e5e7eb"); ly += 19; }
-    for (const l of watch) { text(g, l, 40, ly, 14, "#fde047"); ly += 19; }
+    text(g, MOODS[k.mood], plateX + 14 + GLAD * 26 + 4, plateY + 48, 14, UI.text, "left", true);
+    text(g, "Mål: humøret ned til 0", plateX + 14, plateY + 66, 13, UI.muted);
 
-    // menu
-    g.fillStyle = "rgba(17,24,39,.96)"; g.fillRect(0, floorY, W, bottom);
-    g.fillStyle = "#facc15"; g.fillRect(0, floorY, W, 3);
-    const split = W < 760 ? 0 : W * 0.42;
-    const logW = split ? split - 40 : W - 40;
-    const logLines = pr.log.filter(Boolean).flatMap((l, i) => wrap(g, l, logW, 17).map((s) => ({ s, i })));
-    logLines.slice(0, split ? 5 : 2).forEach((l, j) => text(g, l.s, 24, floorY + 34 + j * 24, 17, l.i === 0 ? "#f9fafb" : "#fca5a5"));
-    if (pr.ended) {
-      text(g, "Trykk Enter for å fortsette", W - 24, H - 24, 16, "#facc15", "right", true);
-      this.hits.push({ x: 0, y: floorY, w: W, h: bottom, fn: () => this.endPrank() });
-      return;
+    // numbers floating up over the kid
+    pr.pops = pr.pops.filter((p) => this.time - p.at < 1.4);
+    for (const p of pr.pops) {
+      const age = this.time - p.at;
+      if (age < 0) continue;
+      g.globalAlpha = Math.max(0, 1 - age / 1.4);
+      text(g, p.text, kx + 30, ky - big - age * 50, 30, p.color, "center", true);
+      g.globalAlpha = 1;
     }
-    const ox = split ? split : 20, oy = floorY + (split ? 18 : 70);
-    const cw = (W - ox - 20) / 2 - 8, ch = split ? 34 : 30;
+
+    // what happened, top left
+    const logW = Math.min(420, W * 0.4);
+    const logLines = pr.log.filter(Boolean).flatMap((l, i) => wrap(g, l, logW - 28, 15).map((s) => ({ s, i })));
+    box(g, 12, 56, logW, 20 + logLines.length * 21);
+    logLines.forEach((l, j) => text(g, l.s, 26, 80 + j * 21, 15, l.i === 0 ? UI.text : UI.gold));
+
+    // the adult: a countdown, top right
+    const gw = Math.min(300, W * 0.34), gx = W - gw - 12;
+    box(g, gx, 56, gw, 62, pr.guardian ? "#facc15" : UI.gold);
+    eye(g, gx + 26, 86, 11);
+    if (pr.guardian && pr.rounds !== null) {
+      text(g, `${pr.guardian} ser bort`, gx + 46, 80, 15, UI.text, "left", true);
+      for (let i = 0; i < pr.maxRounds; i++) {
+        g.fillStyle = i < pr.rounds ? "#facc15" : "#3f3446";
+        g.fillRect(gx + 46 + i * 20, 90, 14, 14);
+      }
+      text(g, pr.rounds === 1 ? "snur seg etter neste kort" : `snur seg om ${pr.rounds} kort`, gx + 46 + pr.maxRounds * 20 + 6, 102, 13, UI.muted);
+    } else {
+      text(g, "Ingen voksne ser på", gx + 46, 84, 15, UI.text, "left", true);
+      text(g, "Ta den tiden du trenger", gx + 46, 104, 13, UI.muted);
+    }
+
+    // the table and your hand of cards
+    g.fillStyle = "#1d1520"; g.fillRect(0, stripTop, W, H - stripTop);
+    g.fillStyle = UI.gold; g.fillRect(0, stripTop, W, 3);
+    const n = pr.options.length, gap = 14;
+    const handW = n * cardW + (n - 1) * gap;
+    const hx = (W - handW) / 2, hy = stripTop - cardH * 0.22;
     pr.options.forEach((o, i) => {
-      const x = ox + (i % 2) * (cw + 16), y = oy + Math.floor(i / 2) * (ch + 8);
-      const sel = i === pr.sel;
-      const missing = o !== "flee" && o.needs && !this.items.has(o.needs);
-      const label = o === "flee" ? "Gå din vei" : o.label;
-      const effect = o === "flee" ? "ingen straff" : missing ? "trenger nål" : `-${o.dmg} humør${o.kr ? `, +${o.kr} kr` : ""}`;
-      box(g, x, y, cw, ch, sel ? "#facc15" : "#4b5563", sel ? "rgba(250,204,21,.1)" : "rgba(255,255,255,.04)");
-      text(g, `${sel ? "> " : ""}${label}`, x + 12, y + ch / 2 + 6, 15, missing ? "#6b7280" : sel ? "#facc15" : "#f9fafb", "left", sel);
-      text(g, effect, x + cw - 10, y + ch / 2 + 5, 12, missing ? "#6b7280" : o === "flee" ? "#9ca3af" : "#fca5a5", "right");
-      this.hits.push({ x, y, w: cw, h: ch, fn: () => { pr.sel = i; this.doPrank(i); } });
+      const sel = i === pr.sel && !pr.ended;
+      const x = hx + i * (cardW + gap), y = hy - (sel ? 18 : 0);
+      this.drawCard(o, x, y, cardW, cardH, sel, !!o.needs && !this.items.has(o.needs));
+      if (!pr.ended) this.hits.push({ x, y, w: cardW, h: cardH, fn: () => { pr.sel = i; this.doPrank(i); } });
     });
+    if (n === 0 && !pr.ended) text(g, "Ingen kort igjen", W / 2, stripTop + cardH * 0.4, 18, UI.muted, "center", true);
+
+    // leaving, and the keys
+    const fw = 150, fx = W - fw - 14, fy = H - 46;
+    if (!pr.ended) {
+      box(g, fx, fy, fw, 34, UI.muted);
+      text(g, "Gå din vei", fx + fw / 2, fy + 23, 15, UI.text, "center", true);
+      this.hits.push({ x: fx, y: fy, w: fw, h: 34, fn: () => this.flee() });
+      text(g, "Piltaster: velg kort   Enter: spill   Esc: gå din vei", 16, H - 16, 13, UI.muted);
+    }
+
+    // the end: a banner with what you got, or what it cost
+    if (pr.result) {
+      const r = pr.result;
+      g.fillStyle = "rgba(0,0,0,.55)"; g.fillRect(0, 0, W, H);
+      const bw = Math.min(420, W - 40), bh = 120 + r.lines.length * 30;
+      const bx = (W - bw) / 2, by = (H - bh) / 2;
+      box(g, bx, by, bw, bh, r.color);
+      text(g, r.title, W / 2, by + 52, 34, r.color, "center", true);
+      r.lines.forEach((l, i) => text(g, l, W / 2, by + 92 + i * 30, 19, UI.text, "center", i > 0 || r.color === UI.gold));
+      text(g, "Enter: fortsett", W / 2, by + bh - 18, 14, UI.muted, "center");
+      this.hits.push({ x: 0, y: 0, w: W, h: H, fn: () => this.endPrank() });
+    }
+  }
+
+  /** One card: the picture, the name, what it does. Grey with a lock when you lack the tool. */
+  private drawCard(o: PrankDef, x: number, y: number, w: number, h: number, sel: boolean, locked: boolean): void {
+    const g = this.g;
+    g.fillStyle = "rgba(0,0,0,.35)"; g.fillRect(x + 4, y + 5, w, h);
+    g.fillStyle = locked ? "#bdb6a8" : UI.parchment;
+    g.beginPath(); g.roundRect(x, y, w, h, 6); g.fill();
+    g.strokeStyle = sel ? "#facc15" : "#7c5a2a"; g.lineWidth = sel ? 4 : 2; g.stroke();
+    g.strokeStyle = "rgba(124,90,42,.35)"; g.lineWidth = 1; g.strokeRect(x + 6.5, y + 6.5, w - 13, h - 13);
+    // the picture
+    const p = Math.floor((w * 0.5) / 12);
+    g.globalAlpha = locked ? 0.45 : 1;
+    drawIcon(g, o.icon, x + (w - 12 * p) / 2, y + h * 0.2, p);
+    g.globalAlpha = 1;
+    // what it does: the damage in a red seal, the money in gold
+    g.fillStyle = "#b91c1c"; g.beginPath(); g.arc(x + 21, y + 21, 16, 0, Math.PI * 2); g.fill();
+    text(g, `-${o.dmg}`, x + 21, y + 28, 18, "#fff", "center", true);
+    if (o.kr) {
+      g.fillStyle = "#a16207"; g.beginPath(); g.roundRect(x + w - 50, y + 9, 42, 20, 4); g.fill();
+      text(g, `+${o.kr} kr`, x + w - 29, y + 24, 12, "#fff", "center", true);
+    }
+    const lines = wrap(g, o.label, w - 16, 13).slice(0, 3);
+    const ty = y + h * 0.2 + 12 * p + 18;
+    lines.forEach((l, i) => text(g, l, x + w / 2, ty + i * 16, 13, "#2a1a10", "center", true));
+    text(g, locked ? "Trenger nål" : `-${o.dmg} humør`, x + w / 2, y + h - 12, 13, locked ? "#7f1d1d" : "#7c5a2a", "center", locked);
   }
 
   private renderIntro(): void {
