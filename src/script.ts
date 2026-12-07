@@ -19,7 +19,7 @@ const D: Place = "doctor";
 const C: Place = "cellar";
 
 export const SCRIPT: Step[] = [
-  { kind: "card", text: "Legekontoret. En helt vanlig tirsdag.", seconds: 2.6 },
+  { kind: "card", text: "Legekontoret. En helt vanlig onsdag.", seconds: 2.6 },
   { kind: "line", place: D, who: "lege", audio: "l01", text: "Erling. Sett deg. Prøvesvarene dine har kommet tilbake." },
   { kind: "line", place: D, who: "erling", audio: "l02", text: "Er det kolesterolet igjen? Jeg har kuttet ut smøret. Nesten." },
   { kind: "line", place: D, who: "lege", audio: "l03", text: "Det er ikke kolesterolet. Erling ... du har tolv måneder igjen å leve." },
