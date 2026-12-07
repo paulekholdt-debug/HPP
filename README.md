@@ -8,11 +8,24 @@ med djevelen: han lever for alltid, så lenge han gjør barn miserable. Gå rund
 
 `npm run dev`, åpne http://localhost:5173.
 - **Piltaster / WASD:** gå. **E** (eller Enter): gjør noe med det du står ved. **Esc:** lukk.
-- Gå bort til et barn og trykk E for ugagn-scenen. Hold deg unna den gule synskjeglen til de voksne: blir du sett,
-  stiger mistanken, og full mistanke betyr politiet.
+- Gå bort til et barn og trykk E for ugagn-scenen, et kortspill. Hvert kort er **Ta**, **Erte** eller **Lure**, og
+  hver unge er svak for én type og tåler en annen (hintet står når du møter dem). Erting etter at tingen er tatt
+  svir ekstra. Bråkete kort får den voksne som passer på til å følge med: blir måleren full, er du tatt. **V** venter
+  til de ser bort, men da kommer ungen seg litt.
+- Hold deg unna den gule synskjeglen til de voksne: blir du sett, stiger mistanken fort, og full mistanke betyr
+  politiet. Da havner du på glattcelle på politistasjonen og velger i avhøret: tilstå (halvparten
+  av kontantene og 60 dager), lyve (50 % sjanse) eller ringe advokat (40 kr fra Nettbanken). På skolen ser de lenger, mistanken stiger enda fortere, og blir du sett i over ett sekund, kaster de deg
+  ut (døra er stengt i 30 sekunder).
+- Telefonen på kontoret ringer til du svarer når djevelen har et nytt oppdrag.
 - Hver unge som griner gir kroner, en sjel og 45 dager mer livstid. Går livstiden til 0, kommer djevelen.
-- På kontoret (kjelleren i blokka): djevelens telefon gir oppdrag, PC-en har nettbutikken Rema 666 (utstyr og forkledning), og med 5 sjeler kan du
-  ansette Kevin.
+- På kontoret (kjelleren i blokka): djevelens telefon gir oppdrag. PC-en har nettbutikken Rema 666 (utstyr, forkledning
+  og ekstra kort), e-post fra djevelen med bonusoppdrag, og Nettbank (3 % rente i minuttet, og politiet kan ikke ta
+  pengene der).
+- Trinn 2 (5 sjeler): ansett Kevin (han går rundt i gata med rød caps og erter unger for deg, men blir han sett,
+  stiger mistanken), og skoledøra i skolegården åpner (klasserom, korridor og gymsal, med rektor på vakt).
+  Trinn 3 (12): reklamebyrået, kampanjer som gir mange sjeler på én gang. Trinn 4 (20): djevelen kommer tilbake, og du
+  velger slutten.
+- Spillet lagrer seg selv i nettleseren. På startskjermen: Enter fortsetter, N starter et nytt spill.
 
 ## Installer (første gang)
 

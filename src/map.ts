@@ -10,6 +10,14 @@ export const PHONE = -4;
 export const CHALK = -5;
 /** A desk with the office PC. */
 export const PC = -9;
+/** Inside the school: lockers, a pupil's desk, the blackboard, the gym floor, wall bars. */
+export const LOCKER = -10;
+export const DESK = -11;
+export const BOARD = -12;
+export const GYM_FLOOR = -13;
+export const WALL_BARS = -14;
+/** The police station: the bars of the cell. */
+export const BARS = -15;
 /** The park fence: along the top or bottom, along a side, a corner, a gate post. */
 export const FENCE_H = -6;
 export const FENCE_V = -7;
@@ -218,7 +226,9 @@ export function buildStreet(): { map: TileMap; spots: Spot[] } {
   facade(m, 36, 45, 27, "betong", []);
   facade(m, 36, 45, 28, "betong", [40]);
   thing(m, 42, 29, T.bin);
-  tree(m, 30, 29);
+  // The police station, south of the kiosk.
+  roof(m, 28, 27, 33, 29, T.redRoof);
+  facade(m, 28, 33, 30, "betong", [30]);
   tree(m, 46, 31);
 
   // A ring of trees around it all. The top row stands one tile in, so its crowns are on the map.
@@ -240,6 +250,8 @@ export function buildStreet(): { map: TileMap; spots: Spot[] } {
   const spots: Spot[] = [
     { id: "office", x: 40, y: 28, label: "Gå ned i kjelleren" },
     { id: "kiosk", x: 31, y: 24, label: "Kiosken" },
+    { id: "school", x: 37, y: 6, label: "Gå inn på skolen" },
+    { id: "police", x: 30, y: 30, label: "Politistasjonen" },
   ];
   return { map: m, spots };
 }
@@ -268,6 +280,74 @@ export function buildOffice(): { map: TileMap; spots: Spot[] } {
     { id: "exit", x: 7, y: 9, label: "Gå ut i gata" },
   ];
   return { map: m, spots };
+}
+
+/** Inside the school: a corridor with lockers, the classroom on the left, the gym on the right. */
+export function buildSchool(): { map: TileMap; spots: Spot[] } {
+  const W = 24, H = 14;
+  const m = blank(W, H, WALL);
+  ninePatch(m, 1, 1, W - 2, H - 2, T.flatRoof);
+  fillGround(m, 13, 6, W - 2, H - 2, GYM_FLOOR);
+  for (let x = 0; x < W; x++) { thing(m, x, 0, WALL); thing(m, x, H - 1, WALL); }
+  for (let y = 0; y < H; y++) { thing(m, 0, y, WALL); thing(m, W - 1, y, WALL); }
+  // the corridor: lockers along the top
+  for (let x = 2; x <= 21; x++) if (x !== 11 && x !== 12) thing(m, x, 1, LOCKER);
+  // the wall below the corridor, with a door into each room
+  for (let x = 1; x < W - 1; x++) if (x !== 9 && x !== 18) thing(m, x, 5, WALL);
+  for (let y = 5; y < H - 1; y++) thing(m, 12, y, WALL);
+  // the classroom: the blackboard and two rows of desks
+  for (let x = 3; x <= 6; x++) thing(m, x, 6, BOARD);
+  for (const y of [9, 11]) for (const x of [2, 4, 8, 10]) thing(m, x, y, DESK);
+  // the gym: wall bars on the far wall
+  for (let x = 14; x <= 17; x++) thing(m, x, 6, WALL_BARS);
+  thing(m, 0, 2, T.door);
+  const spots: Spot[] = [{ id: "leaveSchool", x: 0, y: 2, label: "Gå ut i skolegården" }];
+  return { map: m, spots };
+}
+
+/** The police station: a cell on the left (bars, a door that opens after the interview), the counter, the way out. */
+export function buildPolice(): { map: TileMap; spots: Spot[] } {
+  const W = 14, H = 9;
+  const m = blank(W, H, WALL);
+  ninePatch(m, 1, 1, W - 2, H - 2, T.flatRoof);
+  for (let x = 0; x < W; x++) { thing(m, x, 0, WALL); thing(m, x, H - 1, WALL); }
+  for (let y = 0; y < H; y++) { thing(m, 0, y, WALL); thing(m, W - 1, y, WALL); }
+  for (let y = 1; y <= 4; y++) thing(m, 5, y, BARS);
+  for (let x = 1; x <= 5; x++) thing(m, x, 5, BARS);
+  thing(m, 1, 1, MATTRESS);
+  for (let x = 8; x <= 11; x++) thing(m, x, 3, DESK);
+  thing(m, 7, H - 1, T.greyDoor);
+  const spots: Spot[] = [{ id: "leavePolice", x: 7, y: H - 1, label: "Gå ut i gata" }];
+  return { map: m, spots };
+}
+
+/** The cell door in the police station: the bar tile that opens. */
+export const CELL_DOOR = { x: 5, y: 3 };
+
+/**
+ * The shortest walk on the tile grid (four directions) from one point to the nearest free tile next to the goal, as tile
+ * centres. Empty when there is no way. For people the game moves on their own (Kevin).
+ */
+export function findPath(m: TileMap, from: { x: number; y: number }, to: { x: number; y: number }): { x: number; y: number }[] {
+  const free = (x: number, y: number) => inside(m, x, y) && !m.solid[y * m.w + x] && m.ground[y * m.w + x] !== WALL;
+  const sx = Math.floor(from.x), sy = Math.floor(from.y), gx = Math.floor(to.x), gy = Math.floor(to.y);
+  const prev = new Int32Array(m.w * m.h).fill(-1);
+  const start = sy * m.w + sx;
+  prev[start] = start;
+  const queue = [start];
+  let end = -1;
+  for (let qi = 0; qi < queue.length; qi++) {
+    const c = queue[qi], cx = c % m.w, cy = (c - cx) / m.w;
+    if (Math.abs(cx - gx) + Math.abs(cy - gy) <= 1) { end = c; break; }
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = cx + dx, ny = cy + dy, n = ny * m.w + nx;
+      if (free(nx, ny) && prev[n] === -1) { prev[n] = c; queue.push(n); }
+    }
+  }
+  if (end === -1) return [];
+  const path: { x: number; y: number }[] = [];
+  for (let c = end; c !== start; c = prev[c]) path.unshift({ x: (c % m.w) + 0.5, y: Math.floor(c / m.w) + 0.7 });
+  return path;
 }
 
 export function isSolid(m: TileMap, x: number, y: number): boolean {

@@ -1,5 +1,5 @@
 // Drawing helpers: tiles from the atlas, people, small pixel icons, text boxes.
-import { ATLAS_COLS, CHALK, FENCE_C, FENCE_H, FENCE_V, MATTRESS, PC, PHONE, WALL, readWall, type WallPart, type WallStyle } from "./map";
+import { ATLAS_COLS, BARS, BOARD, CHALK, DESK, GYM_FLOOR, LOCKER, WALL_BARS, FENCE_C, FENCE_H, FENCE_V, MATTRESS, PC, PHONE, WALL, readWall, type WallPart, type WallStyle } from "./map";
 
 export const TILE = 16;
 
@@ -41,6 +41,33 @@ export function drawTile(g: CanvasRenderingContext2D, id: number, x: number, y: 
     g.fillStyle = "#b91c1c"; g.fillRect(x + 4 * p, y + p, 8 * p, 6 * p);
     g.fillStyle = "#fde68a"; g.fillRect(x + 5 * p, y + 2 * p, 3 * p, p);
     g.fillStyle = "#e7e5e4"; g.fillRect(x + 4 * p, y + 10 * p, 8 * p, 2 * p);
+  } else if (id === LOCKER) {
+    const r = (cx: number, cy: number, w: number, h: number, c: string) => { g.fillStyle = c; g.fillRect(x + cx * p, y + cy * p, w * p, h * p); };
+    r(0, 0, 16, 16, "#1e3a8a"); r(1, 1, 6, 14, "#3b82f6"); r(9, 1, 6, 14, "#3b82f6");
+    r(2, 3, 4, 1, "#1e3a8a"); r(2, 5, 4, 1, "#1e3a8a"); r(10, 3, 4, 1, "#1e3a8a"); r(10, 5, 4, 1, "#1e3a8a");
+    r(5, 9, 1, 2, "#e5e7eb"); r(13, 9, 1, 2, "#e5e7eb");
+  } else if (id === DESK) {
+    g.fillStyle = "#b45309"; g.fillRect(x + p, y + 3 * p, 14 * p, 8 * p);
+    g.fillStyle = "#d97706"; g.fillRect(x + p, y + 3 * p, 14 * p, 2 * p);
+    g.fillStyle = "#78350f"; g.fillRect(x + 2 * p, y + 11 * p, 2 * p, 4 * p); g.fillRect(x + 12 * p, y + 11 * p, 2 * p, 4 * p);
+    g.fillStyle = "#f9fafb"; g.fillRect(x + 4 * p, y + 6 * p, 4 * p, 3 * p);
+  } else if (id === BOARD) {
+    g.fillStyle = "#2a2433"; g.fillRect(x, y, size, size);
+    g.fillStyle = "#a16207"; g.fillRect(x, y + 2 * p, size, 11 * p);
+    g.fillStyle = "#14532d"; g.fillRect(x, y + 3 * p, size, 9 * p);
+    g.fillStyle = "rgba(255,255,255,.6)"; g.fillRect(x + 3 * p, y + 5 * p, 6 * p, p); g.fillRect(x + 5 * p, y + 8 * p, 8 * p, p);
+  } else if (id === GYM_FLOOR) {
+    g.fillStyle = "#d9a066"; g.fillRect(x, y, size, size);
+    g.fillStyle = "#c48a50"; for (let k = 0; k < 16; k += 4) g.fillRect(x, y + k * p, size, p / 2 + 0.5);
+  } else if (id === WALL_BARS) {
+    g.fillStyle = "#2a2433"; g.fillRect(x, y, size, size);
+    g.fillStyle = "#a16207"; g.fillRect(x + 2 * p, y, 2 * p, size); g.fillRect(x + 12 * p, y, 2 * p, size);
+    g.fillStyle = "#d97706"; for (let k = 1; k < 16; k += 3) g.fillRect(x + 2 * p, y + k * p, 12 * p, p);
+  } else if (id === BARS) {
+    g.fillStyle = "rgba(0,0,0,.25)"; for (let k = 1; k < 16; k += 4) g.fillRect(x + (k + 2) * p, y + p, p, size - p);
+    g.fillStyle = "#374151"; g.fillRect(x, y + p, size, 2 * p); g.fillRect(x, y + 12 * p, size, 2 * p);
+    g.fillStyle = "#4b5563"; for (let k = 1; k < 16; k += 4) g.fillRect(x + k * p, y, 2 * p, size);
+    g.fillStyle = "#9ca3af"; for (let k = 1; k < 16; k += 4) g.fillRect(x + k * p, y, p / 2 + 0.5, size);
   } else if (id === CHALK) {
     ["#f87171", "#fbbf24", "#4ade80", "#60a5fa"].forEach((c, i) => {
       g.fillStyle = c; g.fillRect(x - 4 * p, y + (5 + i * 2) * p, 24 * p, 2 * p);

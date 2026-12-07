@@ -1,9 +1,9 @@
-// Plays the opening animation (src/script.ts): two places drawn on the canvas, voices, subtitles.
+// Plays an animation from src/script.ts (the opening or a part of the ending): places drawn on the canvas, voices, subtitles.
 // Enter or space skips a line, Esc skips it all, M turns the sound off and on.
 import { SPRITES } from "./content";
 import { TILE, drawPerson, drawTile, text, wrap, type Dir } from "./draw";
 import { Track, sfx } from "./sfx";
-import { DEVIL, DEVIL_COLORS, SCRIPT, SPEAKERS, type Place, type Speaker, type Step } from "./script";
+import { DEVIL, DEVIL_COLORS, SPEAKERS, type Place, type Speaker, type Step } from "./script";
 
 export class Cutscene {
   done = false;
@@ -27,8 +27,11 @@ export class Cutscene {
   private epic = new Track("djevel", 0.4);
   private smoke: { x: number; y: number; r: number; life: number }[] = [];
 
-  constructor(base: string) {
-    for (const s of SCRIPT) {
+  /** `devilThere`: the scene starts in the cellar with the devil already up (the second part of the ending). */
+  constructor(base: string, private script: Step[], devilThere = false) {
+    if (devilThere) { this.devil = 1; this.place = "cellar"; this.epic.fade(true); }
+    for (const s of script) if (s.kind !== "card") { this.place = s.place; break; }
+    for (const s of script) {
       if (s.kind !== "line") continue;
       const a = new Audio(`${base}audio/intro/${s.audio}.mp3`);
       a.preload = "auto";
@@ -38,7 +41,7 @@ export class Cutscene {
   }
 
   private get step(): Step | undefined {
-    return SCRIPT[this.i];
+    return this.script[this.i];
   }
 
   private next(): void {
@@ -53,7 +56,7 @@ export class Cutscene {
     this.t = 0;
     const s = this.step;
     if (!s) { this.finish(); return; }
-    const after = SCRIPT[this.i + 1];
+    const after = this.script[this.i + 1];
     if (s.kind === "card" && after && after.kind !== "card" && after.place === "cellar") this.eerie.fade(true);
     if (s.kind === "event" && !this.muted) sfx(s.name === "summon" ? "summon" : s.name === "sign" ? "scribble" : "vanish", 0.8);
     if (s.kind === "event" && s.name === "summon") { this.eerie.fade(false); this.epic.fade(true); }

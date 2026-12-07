@@ -1,4 +1,5 @@
-// The opening animation: Erling at the doctor, then the summoning in the cellar.
+// The animations: the opening (Erling at the doctor, then the summoning in the cellar) and the ending (the devil comes
+// back with an offer; you choose, then one of two endings plays).
 // Each line has a voice file in public/audio/intro/ (made with ElevenLabs, see README.md).
 
 export type Speaker = "lege" | "erling" | "djevel";
@@ -45,6 +46,37 @@ export const SCRIPT: Step[] = [
   { kind: "line", place: C, who: "djevel", audio: "l20", text: "Jeg ringer deg." },
   { kind: "event", place: C, name: "vanish", seconds: 1.6 },
   { kind: "card", text: "Pakten var inngått.", seconds: 2.6 },
+];
+
+/** The ending, part 1: up to the offer. The game then asks what Erling answers. */
+export const ENDING: Step[] = [
+  { kind: "card", text: "Kjelleren. Tjue sjeler senere.", seconds: 2.6 },
+  { kind: "line", place: C, who: "erling", audio: "e01", text: "Mørkets fyrste! Det er meg igjen. Erling. Fra kjelleren." },
+  { kind: "event", place: C, name: "summon", seconds: 2.8 },
+  { kind: "line", place: C, who: "djevel", audio: "e02", text: "Jeg vet hvem du er, Erling. Du henger på oppslagstavla i helvete. Månedens medarbeider." },
+  { kind: "line", place: C, who: "erling", audio: "e03", text: "Betyr det at jeg får leve?" },
+  { kind: "line", place: C, who: "djevel", audio: "e04", text: "Det betyr at jeg har et tilbud. Fast stilling. Mellomleder i helvete. Evig liv, og kontor uten vindu." },
+  { kind: "line", place: C, who: "erling", audio: "e05", text: "Og hvis jeg sier nei?" },
+  { kind: "line", place: C, who: "djevel", audio: "e06", text: "Da river vi kontrakten. Du får tilbake de tolv månedene dine. Ikke ett sekund mer." },
+];
+
+/** The ending if Erling takes the job. */
+export const ENDING_JOB: Step[] = [
+  { kind: "line", place: C, who: "erling", audio: "e07", text: "Får jeg kaffemaskin?" },
+  { kind: "line", place: C, who: "djevel", audio: "e08", text: "Du får en kaffemaskin som lager lunken kaffe. Til evig tid. Velkommen på laget." },
+  { kind: "event", place: C, name: "sign", seconds: 2.2 },
+  { kind: "event", place: C, name: "vanish", seconds: 1.6 },
+  { kind: "card", text: "Erling har fortsatt ikke betalt ned hytta.", seconds: 3 },
+];
+
+/** The ending if Erling tears up the contract. */
+export const ENDING_NO: Step[] = [
+  { kind: "line", place: C, who: "erling", audio: "e09", text: "Riv den. Jeg vil heller ha tolv ordentlige måneder." },
+  { kind: "line", place: C, who: "djevel", audio: "e10", text: "Sentimentalt. Kvalmende. Greit." },
+  { kind: "event", place: C, name: "vanish", seconds: 1.6 },
+  { kind: "card", text: "Erling brukte de tolv månedene på hytta.", seconds: 3 },
+  { kind: "card", text: "Katten begynte å like ham.", seconds: 3 },
+  { kind: "card", text: "Slutt.", seconds: 3 },
 ];
 
 /**
