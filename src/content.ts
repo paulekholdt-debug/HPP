@@ -1,6 +1,7 @@
 // What is in the game: the kids, the adults, the pranks, the glimpses of the future, the devil's jobs.
 // Add a prank or a kid here; the rest of the game picks it up.
 import type { Dir } from "./draw";
+import type { IconName } from "./icons";
 import type { SfxName } from "./sfx";
 
 /** Where each person starts on the character sheet (urban.png): 3 rows x 4 directions. */
@@ -28,32 +29,34 @@ export interface PrankDef {
   takesProp?: boolean;
   /** The sound it makes. */
   sound?: SfxName;
+  /** The picture on its card. */
+  icon: IconName;
 }
 
 export const PRANKS: Record<Prop, PrankDef[]> = {
   kritt: [
-    { label: "Bøtte med vann", sound: "splash", takesProp: true, dmg: 2, text: "Regnbuen renner ned i sluket." },
-    { label: "Stjel krittet", takesProp: true, dmg: 1, kr: 1, text: "Du putter krittet i lomma. Hun ser seg rundt." },
-    { label: "«Den tegningen er stygg»", dmg: 1, text: "Hun ser på regnbuen. Så på deg. Leppa skjelver." },
+    { label: "Bøtte med vann", icon: "vann", sound: "splash", takesProp: true, dmg: 2, text: "Regnbuen renner ned i sluket." },
+    { label: "Stjel krittet", icon: "kritt", takesProp: true, dmg: 1, kr: 1, text: "Du putter krittet i lomma. Hun ser seg rundt." },
+    { label: "«Den tegningen er stygg»", icon: "snakk", dmg: 1, text: "Hun ser på regnbuen. Så på deg. Leppa skjelver." },
   ],
   is: [
-    { label: "Mat måkene", sound: "gulls", takesProp: true, dmg: 2, text: "Ti måker stuper ned. Isen er borte på to sekunder." },
-    { label: "Slikk på isen hans", dmg: 2, text: "Du tar en stor slikk. Han vil ikke ha den mer." },
-    { label: "«Isbilen er lagt ned»", dmg: 1, text: "Han ser på isen sin som om det er den siste i verden." },
+    { label: "Mat måkene", icon: "maake", sound: "gulls", takesProp: true, dmg: 2, text: "Ti måker stuper ned. Isen er borte på to sekunder." },
+    { label: "Slikk på isen hans", icon: "is", dmg: 2, text: "Du tar en stor slikk. Han vil ikke ha den mer." },
+    { label: "«Isbilen er lagt ned»", icon: "snakk", dmg: 1, text: "Han ser på isen sin som om det er den siste i verden." },
   ],
   ballong: [
-    { label: "Nål på stang", sound: "pop", takesProp: true, dmg: 3, needs: "nal", text: "PANG. Hun står igjen med en snor." },
-    { label: "Klipp snora", takesProp: true, dmg: 2, text: "Ballongen svever opp over skoletaket." },
-    { label: "«Ballonger er for babyer»", dmg: 1, text: "Hun gjemmer ballongen bak ryggen." },
+    { label: "Nål på stang", icon: "nal", sound: "pop", takesProp: true, dmg: 3, needs: "nal", text: "PANG. Hun står igjen med en snor." },
+    { label: "Klipp snora", icon: "saks", takesProp: true, dmg: 2, text: "Ballongen svever opp over skoletaket." },
+    { label: "«Ballonger er for babyer»", icon: "snakk", dmg: 1, text: "Hun gjemmer ballongen bak ryggen." },
   ],
   fotball: [
-    { label: "Punkter ballen", sound: "hiss", takesProp: true, dmg: 3, needs: "nal", text: "Psssssss. Ballen blir til en pannekake." },
-    { label: "Spark ballen opp på taket", takesProp: true, dmg: 2, text: "Den blir liggende i takrenna. For alltid." },
-    { label: "«Messi har lagt opp»", dmg: 1, text: "Han har aldri hørt noe verre." },
+    { label: "Punkter ballen", icon: "nal", sound: "hiss", takesProp: true, dmg: 3, needs: "nal", text: "Psssssss. Ballen blir til en pannekake." },
+    { label: "Spark ballen opp på taket", icon: "ball", takesProp: true, dmg: 2, text: "Den blir liggende i takrenna. For alltid." },
+    { label: "«Messi har lagt opp»", icon: "snakk", dmg: 1, text: "Han har aldri hørt noe verre." },
   ],
 };
 
-export const STEAL_CANDY: PrankDef = { label: "Stjel godteriet", dmg: 1, kr: 3, text: "Du tar posen. Den var nesten full." };
+export const STEAL_CANDY: PrankDef = { label: "Stjel godteriet", icon: "godteri", dmg: 1, kr: 3, text: "Du tar posen. Den var nesten full." };
 
 export interface KidDef {
   name: string;
@@ -111,7 +114,7 @@ export interface Mission {
 }
 
 export const MISSIONS: Mission[] = [
-  { need: 2, days: 60, kr: 10, text: "Første oppdrag: få to unger til å grine. Fort. Jeg har ikke hele evigheten. Det har bare du." },
+  { need: 2, days: 60, kr: 10, text: "Første oppdrag: få to unger til å grine. Og fort. Det er din klokke som tikker, ikke min." },
   { need: 3, days: 90, kr: 20, text: "Tre unger til. Og prøv parken, jeg liker parken." },
   { need: 5, days: 150, kr: 40, text: "Fem unger. Jeg har en investor-presentasjon i helvete på fredag." },
   { need: 8, days: 240, kr: 80, text: "Åtte. Gjør meg stolt, Erling." },

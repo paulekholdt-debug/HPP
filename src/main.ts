@@ -1,9 +1,16 @@
+import "@fontsource/pixelify-sans/400.css";
+import "@fontsource/pixelify-sans/700.css";
 import { loadAtlas } from "./draw";
 import { Game } from "./game";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
 
-loadAtlas(`${import.meta.env.BASE_URL}assets/urban.png`)
+// The canvas draws text with the pixel font only once it is loaded: wait for it (a few ms), then start.
+Promise.all([
+  loadAtlas(`${import.meta.env.BASE_URL}assets/urban.png`),
+  document.fonts.load('16px "Pixelify Sans"'),
+  document.fonts.load('700 16px "Pixelify Sans"'),
+])
   .then(() => {
     const game = new Game(canvas);
     game.start();
