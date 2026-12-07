@@ -2,6 +2,7 @@
 // Enter or space skips a line, Esc skips it all, M turns the sound off and on.
 import { SPRITES } from "./content";
 import { TILE, drawPerson, drawTile, text, wrap, type Dir } from "./draw";
+import { Track, sfx } from "./sfx";
 import { DEVIL, DEVIL_COLORS, SCRIPT, SPEAKERS, type Place, type Speaker, type Step } from "./script";
 
 export class Cutscene {
@@ -21,6 +22,9 @@ export class Cutscene {
   private flash = 0;
   private time = 0;
   private muted = false;
+  /** The music: eerie in the cellar, then big when the devil comes. */
+  private eerie = new Track("kjeller", 0.3);
+  private epic = new Track("djevel", 0.4);
   private smoke: { x: number; y: number; r: number; life: number }[] = [];
 
   constructor(base: string) {
@@ -48,7 +52,12 @@ export class Cutscene {
     this.i++;
     this.t = 0;
     const s = this.step;
-    if (!s) { this.done = true; return; }
+    if (!s) { this.finish(); return; }
+    const after = SCRIPT[this.i + 1];
+    if (s.kind === "card" && after && after.kind !== "card" && after.place === "cellar") this.eerie.fade(true);
+    if (s.kind === "event" && !this.muted) sfx(s.name === "summon" ? "summon" : s.name === "sign" ? "scribble" : "vanish", 0.8);
+    if (s.kind === "event" && s.name === "summon") { this.eerie.fade(false); this.epic.fade(true); }
+    if (s.kind === "card" && !after) this.epic.fade(false); // the last card: the music dies away
     if (s.kind !== "card" && s.place !== this.place) { this.place = s.place; this.placeT = 0; }
     if (s.kind === "line") {
       const a = this.audio.get(s.audio)!;
@@ -66,6 +75,12 @@ export class Cutscene {
 
   skipAll(): void {
     this.playing?.pause();
+    this.finish();
+  }
+
+  private finish(): void {
+    this.eerie.stop();
+    this.epic.stop();
     this.done = true;
   }
 
@@ -74,6 +89,8 @@ export class Cutscene {
     this.time += dt;
     this.t += dt;
     this.placeT += dt;
+    this.eerie.update(dt, this.muted);
+    this.epic.update(dt, this.muted);
     this.shake = Math.max(0, this.shake - dt);
     this.flash = Math.max(0, this.flash - dt * 1.2);
     for (const p of this.smoke) { p.y -= 30 * dt; p.r += 14 * dt; p.life -= dt * 0.5; }
