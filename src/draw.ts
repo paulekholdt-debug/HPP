@@ -1,5 +1,5 @@
 // Drawing helpers: tiles from the atlas, people, small pixel icons, text boxes.
-import { ATLAS_COLS, CHALK, MATTRESS, PHONE, WALL } from "./map";
+import { ATLAS_COLS, CHALK, FENCE_C, FENCE_H, FENCE_V, MATTRESS, PHONE, WALL, readWall, type WallPart, type WallStyle } from "./map";
 
 export const TILE = 16;
 
@@ -21,6 +21,9 @@ export function drawTile(g: CanvasRenderingContext2D, id: number, x: number, y: 
     return;
   }
   const p = size / TILE; // one atlas pixel
+  const wall = readWall(id);
+  if (wall) { drawWall(g, wall.style, wall.part, x, y, p); return; }
+  if (id === FENCE_H || id === FENCE_V || id === FENCE_C) { drawFence(g, id, x, y, p); return; }
   if (id === WALL) {
     g.fillStyle = "#2a2433"; g.fillRect(x, y, size, size);
     g.fillStyle = "#352d40"; g.fillRect(x, y + size - 3 * p, size, 3 * p);
@@ -38,8 +41,71 @@ export function drawTile(g: CanvasRenderingContext2D, id: number, x: number, y: 
   }
 }
 
+/** A low iron fence, dark green, round the park. */
+function drawFence(g: CanvasRenderingContext2D, id: number, x: number, y: number, p: number): void {
+  const r = (cx: number, cy: number, w: number, h: number, col: string) => {
+    g.fillStyle = col; g.fillRect(Math.round(x + cx * p), Math.round(y + cy * p), Math.ceil(w * p), Math.ceil(h * p));
+  };
+  const dark = "#1f3a2c", light = "#3f6b52";
+  if (id === FENCE_H || id === FENCE_C) {
+    r(0, 9, 16, 1, "rgba(0,0,0,.25)");
+    r(0, 3, 16, 1, light); r(0, 7, 16, 1, dark);
+    for (let k = 0; k < 16; k += 4) { r(k + 1, 2, 1, 7, dark); r(k + 1, 1, 1, 1, light); }
+  }
+  if (id === FENCE_V || id === FENCE_C) {
+    r(5, 0, 1, 16, "rgba(0,0,0,.25)");
+    r(2, 0, 1, 16, light); r(4, 0, 1, 16, dark);
+    for (let k = 0; k < 16; k += 4) r(1, k + 1, 4, 1, dark);
+  }
+}
+
+const WALL_COLOURS: Record<WallStyle, { base: string; line: string; kind: "panel" | "brick" | "slab" }> = {
+  hvit: { base: "#ece6d8", line: "#cfc6b2", kind: "panel" },
+  gul: { base: "#e9c46a", line: "#c9a24a", kind: "panel" },
+  rod: { base: "#b5523b", line: "#8f3d2b", kind: "panel" },
+  mur: { base: "#a9503c", line: "#7f3a2b", kind: "brick" },
+  betong: { base: "#b8b8b0", line: "#9a9a92", kind: "slab" },
+};
+
+/** One tile of a house front: wood panels, bricks or concrete, with a window or a door. */
+function drawWall(g: CanvasRenderingContext2D, style: WallStyle, part: WallPart, x: number, y: number, p: number): void {
+  const c = WALL_COLOURS[style];
+  const r = (cx: number, cy: number, w: number, h: number, col: string) => {
+    g.fillStyle = col; g.fillRect(Math.round(x + cx * p), Math.round(y + cy * p), Math.ceil(w * p), Math.ceil(h * p));
+  };
+  r(0, 0, 16, 16, c.base);
+  if (c.kind === "panel") for (let k = 1; k < 16; k += 4) r(k, 0, 1, 16, c.line);
+  if (c.kind === "brick") for (let row = 0; row < 4; row++) {
+    r(0, row * 4 + 3, 16, 1, c.line);
+    for (let k = row % 2 ? 2 : 6; k < 16; k += 8) r(k, row * 4, 1, 3, c.line);
+  }
+  if (c.kind === "slab") { r(0, 7, 16, 1, c.line); r(7, 0, 1, 16, c.line); }
+  r(0, 0, 16, 2, "rgba(0,0,0,.28)"); // the shadow under the eaves
+  r(0, 14, 16, 2, "#6b6458"); // the base
+  if (part === "vindu") {
+    r(3, 3, 10, 9, "#f8fafc");
+    r(4, 4, 8, 7, "#7fb3d5");
+    r(5, 5, 2, 2, "#c7e3f4");
+    r(7.5, 4, 1, 7, "#f8fafc");
+    r(4, 7, 8, 1, "#f8fafc");
+    r(2, 12, 12, 1, "#e5e7eb");
+  } else if (part === "dor") {
+    r(3, 2, 10, 12, "#f8fafc");
+    r(4, 3, 8, 11, style === "betong" ? "#475569" : "#7c4a21");
+    r(5, 4, 6, 3, style === "betong" ? "#64748b" : "#a16207");
+    r(10, 9, 1, 1, "#facc15");
+    r(3, 14, 10, 2, "#9ca3af"); // the step
+  }
+}
+
 export type Dir = "down" | "up" | "left" | "right";
 const DIR_COL: Record<Dir, number> = { left: 0, down: 1, up: 2, right: 3 };
+
+/** The walk cycle: step, stand, other step, stand (the sheet has a standing frame and two steps). */
+const WALK = [1, 0, 2, 0];
+export function walkFrame(moving: boolean, anim: number): number {
+  return moving ? WALK[Math.floor(anim * 10) % WALK.length] : 0;
+}
 
 /** Draw a person from the character sheet. (x, y) = the feet, in screen pixels. */
 export function drawPerson(g: CanvasRenderingContext2D, base: number, dir: Dir, frame: number, x: number, y: number, size: number): void {

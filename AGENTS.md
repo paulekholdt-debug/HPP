@@ -9,6 +9,8 @@ Dark humour, but the kids are never hurt or abused: their misery comes from loss
 - `src/content.ts`: what is in the game (kids, adults, pranks, futures, the devil's jobs). New content goes here.
 - `src/state.ts`: the numbers (kroner, souls, days to live, suspicion) and the rules that change them. Tested.
 - `src/map.ts`: the street and the office, built from tiles of `public/assets/urban.png` (Kenney, CC0).
+  The sheet has no plain house walls, so walls, windows and doors (`wallTile`) and the park fence are drawn by hand in
+  `src/draw.ts`. Roofs use the sheet's edge and ridge tiles; a tree is two tiles (crown in `over`, foot in `obj`).
 - `src/game.ts`: the loop, the scenes (intro, world, prank scene, game over), dialogs. `src/draw.ts`: drawing.
 - No emojis in the game: icons are drawn (`src/draw.ts`) or come from a tile sheet.
 - Graphics and sounds only with a licence that allows it (CC0 or CC BY with credit), written in `README.md`.

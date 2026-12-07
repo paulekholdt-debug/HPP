@@ -4,11 +4,11 @@ import {
   type AdultDef, type Item, type KidDef, type PrankDef,
 } from "./content";
 import {
-  MOOD_COLORS, TILE, box, coin, drawMood, drawPerson, drawTile, eye, ghost, hourglass, text, wrap, type Dir,
+  MOOD_COLORS, TILE, box, coin, drawMood, drawPerson, drawTile, eye, ghost, hourglass, text, walkFrame, wrap, type Dir,
 } from "./draw";
 import { CHALK, buildOffice, buildStreet, isSolid, type Spot, type TileMap } from "./map";
 import {
-  GLAD, MOODS, START, STAGES, addSoul, addSuspicion, caught, formatLifetime, kidCried, lowerMood, passTime, stage,
+  DAYS_PER_SOUL, GLAD, MOODS, START, STAGES, addSoul, addSuspicion, caught, formatLifetime, kidCried, lowerMood, passTime, stage,
   type Stats,
 } from "./state";
 
@@ -64,6 +64,7 @@ interface PrankState {
   guardian: string | null;
   ended: boolean;
   cried: boolean;
+  propGone: boolean;
 }
 
 interface Hit {
@@ -78,6 +79,8 @@ const SPEED = 4.2;
 const CONE_LENGTH = 4.5;
 const CONE_HALF_ANGLE = 0.6;
 const CRY_SECONDS = 60;
+/** Suspicion when the adult turns round and sees you. */
+const CAUGHT_SUSPICION = 15;
 
 const DIRS: Record<Dir, [number, number]> = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0] };
 
@@ -540,11 +543,12 @@ export class Game {
     options.push("flee");
     this.prank = {
       kid: k, options, sel: 0,
-      log: [`${k.name} (${k.def.age}) ${introLine(k.def.prop)}`, guardian ? `${guardian.name} ser en annen vei.` : ""],
+      log: [`${k.name} (${k.def.age}) ${introLine(k.def.prop)}`, "Velg hva du gjør. Hvert valg gjør humøret dårligere; hvert valg kan brukes én gang."],
       rounds: guardian ? 1 + Math.floor(Math.random() * 3) : null,
       guardian: guardian?.name ?? null,
       ended: false,
       cried: false,
+      propGone: false,
     };
     this.scene = "prank";
   }
@@ -573,30 +577,33 @@ export class Game {
     const pr = this.prank!;
     const o = pr.options[i];
     if (o === "flee") { this.flee(); return; }
-    if (o.needs && !this.items.has(o.needs)) { pr.log = ["Det trenger du nål på stang til. Kjøp den på kontoret.", ""]; return; }
+    if (o.needs && !this.items.has(o.needs)) { pr.log = ["Det trenger du nål på stang til. Kjøp den på lageret i kjelleren.", ""]; return; }
     const k = pr.kid;
+    const before = k.mood;
     k.mood = lowerMood(k.mood, o.dmg);
+    const change = `Humør: ${MOODS[before]} → ${MOODS[k.mood]}${o.kr ? `. Du tar ${o.kr} kr` : ""}.`;
     if (o.kr) this.stats = { ...this.stats, kroner: this.stats.kroner + o.kr };
     if (o === STEAL_CANDY) k.candy = false;
+    if (o.takesProp) pr.propGone = true;
     pr.options = pr.options.filter((x) => x !== o); // each prank once a visit
     pr.sel = 0;
     if (k.mood === 0) {
       const kr = 2 + Math.floor(Math.random() * 5);
       this.stats = kidCried(this.stats, kr);
       k.cryTimer = CRY_SECONDS;
-      pr.log = [o.text, `${k.name} griner. Du tar ${kr} kr fra lommene og får en sjel.`];
+      pr.log = [o.text, `${k.name} griner! Du får ${kr + (o.kr ?? 0)} kr, én sjel og ${DAYS_PER_SOUL} dager mer å leve.`];
       pr.ended = true;
       pr.cried = true;
       this.countMission();
       return;
     }
-    pr.log = [o.text, `${k.name} er ${MOODS[k.mood].toLowerCase()}.`];
+    pr.log = [o.text, `${change} ${MOODS[k.mood]} er ikke nok: ${k.name} må grine.`];
     if (pr.rounds !== null) {
       pr.rounds--;
       if (pr.rounds <= 0) {
         k.mood = Math.min(GLAD, k.mood + 1);
-        this.stats = addSuspicion(this.stats, 15);
-        pr.log = [o.text, `${pr.guardian} kommer! «Hva driver du med?» Du stikker av.`];
+        this.stats = addSuspicion(this.stats, CAUGHT_SUSPICION);
+        pr.log = [o.text, `${pr.guardian} snur seg og ser deg! «Hva driver du med?» Du stikker av. +${CAUGHT_SUSPICION} mistanke, og ${k.name} blir trøstet.`];
         pr.ended = true;
       }
     }
@@ -705,7 +712,7 @@ export class Game {
   }
 
   private drawPersonAt(p: Person, sx: (x: number) => number, sy: (y: number) => number, ts: number): void {
-    const frame = p.moving ? 1 + (Math.floor(p.anim * 8) % 2) : 0;
+    const frame = walkFrame(p.moving, p.anim);
     drawPerson(this.g, p.sprite, p.dir, frame, sx(p.x), sy(p.y), ts);
   }
 
@@ -713,7 +720,7 @@ export class Game {
     const g = this.g, px = ts / TILE;
     const x = sx(k.x), y = sy(k.y);
     const size = ts * 0.85;
-    const frame = k.moving ? 1 + (Math.floor(k.anim * 8) % 2) : 0;
+    const frame = walkFrame(k.moving, k.anim);
     drawPerson(g, k.sprite, k.dir, frame, x, y, size);
     if (k.mood === 0 && Math.floor(this.time * 4) % 2 === 0) {
       g.fillStyle = "#60a5fa";
@@ -819,10 +826,10 @@ export class Game {
     if (k.def.place === "park") { drawTile(g, 232, 40, floorY - big * 2.4, t * 2); drawTile(g, 259, 40, floorY - big * 2.4 + 2 * t, t * 2); }
     // the kid, big
     const kx = W * 0.68, ky = floorY - big * 0.25;
-    if (k.def.prop === "kritt" && !(pr.log[0] ?? "").startsWith("Regnbuen")) drawTile(g, CHALK, kx - big * 0.3, ky - big * 0.35, big * 0.9);
+    if (k.def.prop === "kritt" && !pr.propGone) drawTile(g, CHALK, kx - big * 0.3, ky - big * 0.35, big * 0.9);
     drawPerson(g, k.sprite, "down", 0, kx, ky, big);
     const px = big / TILE;
-    if (k.mood > 0) drawProp(g, k.def.prop, kx + 5 * px, ky - 4 * px, px);
+    if (!pr.propGone) drawProp(g, k.def.prop, kx + 5 * px, ky - 4 * px, px);
     if (k.mood <= 1) {
       g.fillStyle = "#60a5fa";
       const drop = (Math.floor(this.time * 6) % 4) * px;
@@ -833,16 +840,26 @@ export class Game {
     drawPerson(g, SPRITES.erling, "up", 0, W * 0.27, floorY + big * 0.15, big * 1.35);
 
     // info box
-    const bw = Math.min(360, W - 40);
-    box(g, 20, 64, bw, 104, "#f9fafb");
+    const bw = Math.min(420, W - 40);
+    const goal = wrap(g, `Mål: få ${k.name} til å grine (humør helt ned). Da får du en sjel, penger og ${DAYS_PER_SOUL} dager mer å leve.`, bw - 40, 14);
+    const watch = pr.guardian === null
+      ? ["Ingen voksne ser på. Du har god tid."]
+      : pr.ended ? [] : wrap(g, `${pr.guardian} ser bort, men snur seg om ${pr.rounds} ${pr.rounds === 1 ? "handling" : "handlinger"}. Ser ${pr.guardian.toLowerCase()} deg: +${CAUGHT_SUSPICION} mistanke.`, bw - 40, 14);
+    const bh = 84 + (goal.length + watch.length) * 19;
+    box(g, 20, 64, bw, bh, "#f9fafb");
     text(g, `${k.name}, ${k.def.age} år`, 40, 96, 21, "#fff", "left", true);
     drawMood(g, k.mood, 20 + bw - 34, 104, 3);
     text(g, "Humør", 40, 128, 14, "#d1d5db");
-    g.fillStyle = "#374151"; g.beginPath(); g.roundRect(100, 116, bw - 100, 16, 4); g.fill();
-    g.fillStyle = MOOD_COLORS[k.mood]; g.beginPath(); g.roundRect(100, 116, Math.max(8, ((bw - 100) * k.mood) / GLAD), 16, 4); g.fill();
-    text(g, MOODS[k.mood], bw + 8, 129, 12, "#fff", "right", true);
-    const watch = pr.guardian === null ? "Ingen voksne i nærheten." : pr.ended ? "" : `${pr.guardian} ser bort: ${pr.rounds} ${pr.rounds === 1 ? "runde" : "runder"} igjen`;
-    text(g, watch, 40, 156, 13, "#fde047");
+    // the mood bar: one block per step, the empty ones show how far is left
+    const bx = 100, bwid = bw - 190, step = bwid / GLAD;
+    for (let i = 0; i < GLAD; i++) {
+      g.fillStyle = i < k.mood ? MOOD_COLORS[k.mood] : "#374151";
+      g.beginPath(); g.roundRect(bx + i * step, 116, step - 4, 16, 4); g.fill();
+    }
+    text(g, MOODS[k.mood], bx + bwid + 8, 129, 14, "#fff", "left", true);
+    let ly = 156;
+    for (const l of goal) { text(g, l, 40, ly, 14, "#e5e7eb"); ly += 19; }
+    for (const l of watch) { text(g, l, 40, ly, 14, "#fde047"); ly += 19; }
 
     // menu
     g.fillStyle = "rgba(17,24,39,.96)"; g.fillRect(0, floorY, W, bottom);
@@ -862,9 +879,11 @@ export class Game {
       const x = ox + (i % 2) * (cw + 16), y = oy + Math.floor(i / 2) * (ch + 8);
       const sel = i === pr.sel;
       const missing = o !== "flee" && o.needs && !this.items.has(o.needs);
-      const label = o === "flee" ? "Flykt" : `${o.label}${missing ? " (trenger nål)" : ""}`;
+      const label = o === "flee" ? "Gå din vei" : o.label;
+      const effect = o === "flee" ? "ingen straff" : missing ? "trenger nål" : `-${o.dmg} humør${o.kr ? `, +${o.kr} kr` : ""}`;
       box(g, x, y, cw, ch, sel ? "#facc15" : "#4b5563", sel ? "rgba(250,204,21,.1)" : "rgba(255,255,255,.04)");
       text(g, `${sel ? "> " : ""}${label}`, x + 12, y + ch / 2 + 6, 15, missing ? "#6b7280" : sel ? "#facc15" : "#f9fafb", "left", sel);
+      text(g, effect, x + cw - 10, y + ch / 2 + 5, 12, missing ? "#6b7280" : o === "flee" ? "#9ca3af" : "#fca5a5", "right");
       this.hits.push({ x, y, w: cw, h: ch, fn: () => { pr.sel = i; this.doPrank(i); } });
     });
   }
