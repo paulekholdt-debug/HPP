@@ -1,0 +1,122 @@
+// Drawing helpers: tiles from the atlas, people, small pixel icons, text boxes.
+import { ATLAS_COLS, CHALK, MATTRESS, PHONE, WALL } from "./map";
+
+export const TILE = 16;
+
+let atlas: HTMLImageElement;
+
+export function loadAtlas(src: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => { atlas = img; resolve(); };
+    img.onerror = () => reject(new Error(`Fant ikke ${src}`));
+    img.src = src;
+  });
+}
+
+export function drawTile(g: CanvasRenderingContext2D, id: number, x: number, y: number, size: number): void {
+  if (id >= 0) {
+    const sx = (id % ATLAS_COLS) * TILE, sy = Math.floor(id / ATLAS_COLS) * TILE;
+    g.drawImage(atlas, sx, sy, TILE, TILE, x, y, size, size);
+    return;
+  }
+  const p = size / TILE; // one atlas pixel
+  if (id === WALL) {
+    g.fillStyle = "#2a2433"; g.fillRect(x, y, size, size);
+    g.fillStyle = "#352d40"; g.fillRect(x, y + size - 3 * p, size, 3 * p);
+  } else if (id === MATTRESS) {
+    g.fillStyle = "#a8a29e"; g.fillRect(x, y + 2 * p, size, 12 * p);
+    g.fillStyle = "#e7e5e4"; g.fillRect(x, y + 2 * p, 4 * p, 12 * p);
+  } else if (id === PHONE) {
+    g.fillStyle = "#57534e"; g.fillRect(x + p, y + 6 * p, 14 * p, 10 * p);
+    g.fillStyle = "#dc2626"; g.fillRect(x + 3 * p, y + 2 * p, 10 * p, 6 * p);
+    g.fillStyle = "#991b1b"; g.fillRect(x + 4 * p, y + 1 * p, 8 * p, 2 * p);
+  } else if (id === CHALK) {
+    ["#f87171", "#fbbf24", "#4ade80", "#60a5fa"].forEach((c, i) => {
+      g.fillStyle = c; g.fillRect(x - 4 * p, y + (5 + i * 2) * p, 24 * p, 2 * p);
+    });
+  }
+}
+
+export type Dir = "down" | "up" | "left" | "right";
+const DIR_COL: Record<Dir, number> = { left: 0, down: 1, up: 2, right: 3 };
+
+/** Draw a person from the character sheet. (x, y) = the feet, in screen pixels. */
+export function drawPerson(g: CanvasRenderingContext2D, base: number, dir: Dir, frame: number, x: number, y: number, size: number): void {
+  const id = base + frame * ATLAS_COLS + DIR_COL[dir];
+  drawTile(g, id, Math.round(x - size / 2), Math.round(y - size), size);
+}
+
+/** A tiny face in a bubble: 4 glad, 0 crying. */
+export function drawMood(g: CanvasRenderingContext2D, mood: number, x: number, y: number, p: number): void {
+  const w = 11 * p, h = 10 * p;
+  const left = Math.round(x - w / 2), top = Math.round(y - h);
+  g.fillStyle = "#111"; g.fillRect(left - p, top - p, w + 2 * p, h + 2 * p);
+  g.fillStyle = "#fff"; g.fillRect(left, top, w, h);
+  g.fillStyle = "#111";
+  const px = (cx: number, cy: number, cw = 1, ch = 1) => g.fillRect(left + cx * p, top + cy * p, cw * p, ch * p);
+  px(3, 3); px(7, 3);
+  if (mood >= 4) { px(3, 6); px(7, 6); px(4, 7, 3); }
+  else if (mood === 3) { px(4, 7, 3); }
+  else if (mood === 2) { px(3, 7, 5); px(2, 2, 2); px(7, 2, 2); }
+  else if (mood === 1) { px(4, 6, 3); px(3, 7); px(7, 7); }
+  else { px(4, 6, 3); px(3, 7); px(7, 7); g.fillStyle = "#3b82f6"; px(2, 4, 1, 3); px(8, 4, 1, 3); }
+}
+
+export const MOOD_COLORS = ["#3b82f6", "#f97316", "#facc15", "#a3e635", "#22c55e"];
+
+export function coin(g: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+  g.fillStyle = "#b45309"; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  g.fillStyle = "#facc15"; g.beginPath(); g.arc(x, y, r * 0.75, 0, Math.PI * 2); g.fill();
+}
+
+export function ghost(g: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+  g.fillStyle = "#e5e7eb";
+  g.beginPath(); g.arc(x, y - r * 0.2, r * 0.8, Math.PI, 0); g.lineTo(x + r * 0.8, y + r * 0.8);
+  for (let i = 0; i < 3; i++) g.lineTo(x + r * 0.8 - (i + 0.5) * (r * 1.6 / 3), y + r * (i % 2 ? 0.8 : 0.4));
+  g.lineTo(x - r * 0.8, y + r * 0.8); g.closePath(); g.fill();
+  g.fillStyle = "#111"; g.fillRect(x - r * 0.4, y - r * 0.3, r * 0.2, r * 0.3); g.fillRect(x + r * 0.2, y - r * 0.3, r * 0.2, r * 0.3);
+}
+
+export function hourglass(g: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+  g.fillStyle = "#d6d3d1";
+  g.fillRect(x - r * 0.7, y - r, r * 1.4, r * 0.2); g.fillRect(x - r * 0.7, y + r * 0.8, r * 1.4, r * 0.2);
+  g.fillStyle = "#fde68a";
+  g.beginPath(); g.moveTo(x - r * 0.5, y - r * 0.8); g.lineTo(x + r * 0.5, y - r * 0.8); g.lineTo(x, y); g.closePath(); g.fill();
+  g.beginPath(); g.moveTo(x, y); g.lineTo(x + r * 0.5, y + r * 0.8); g.lineTo(x - r * 0.5, y + r * 0.8); g.closePath(); g.fill();
+}
+
+export function eye(g: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+  g.fillStyle = "#f9fafb"; g.beginPath(); g.ellipse(x, y, r, r * 0.6, 0, 0, Math.PI * 2); g.fill();
+  g.fillStyle = "#111"; g.beginPath(); g.arc(x, y, r * 0.35, 0, Math.PI * 2); g.fill();
+}
+
+export function box(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, border = "#facc15", fill = "rgba(17,24,39,.94)"): void {
+  g.fillStyle = fill;
+  g.beginPath(); g.roundRect(x, y, w, h, 8); g.fill();
+  g.strokeStyle = border; g.lineWidth = 2; g.stroke();
+}
+
+export function text(g: CanvasRenderingContext2D, s: string, x: number, y: number, size = 16, color = "#f9fafb", align: CanvasTextAlign = "left", bold = false): void {
+  g.font = `${bold ? "700 " : ""}${size}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+  g.fillStyle = color;
+  g.textAlign = align;
+  g.textBaseline = "alphabetic";
+  g.fillText(s, x, y);
+}
+
+/** Break a text into lines that fit a width. */
+export function wrap(g: CanvasRenderingContext2D, s: string, width: number, size = 16): string[] {
+  g.font = `${size}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+  const out: string[] = [];
+  for (const para of s.split("\n")) {
+    let line = "";
+    for (const word of para.split(" ")) {
+      const next = line ? `${line} ${word}` : word;
+      if (g.measureText(next).width > width && line) { out.push(line); line = word; }
+      else line = next;
+    }
+    out.push(line);
+  }
+  return out;
+}

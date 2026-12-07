@@ -1,7 +1,18 @@
 # HPP
 
-Prosjektet til Henrik, Peter og Paul. Hva det blir (et spill, nettsider eller noe annet) er ikke bestemt ennå:
-startkoden er en tom side med Vite + TypeScript.
+Prosjektet til Henrik, Peter og Paul: **Pakten** (arbeidstittel), et nettleserspill sett ovenfra. Erling har en pakt
+med djevelen: han lever for alltid, så lenge han gjør barn miserable. Gå rundt i nabolaget, gjør ugagn, få unger til
+å grine, og bygg deg opp fra kjellerbod til imperium.
+
+## Spill det
+
+`npm run dev`, åpne http://localhost:5173.
+- **Piltaster / WASD:** gå. **E** (eller Enter): gjør noe med det du står ved. **Esc:** lukk.
+- Gå bort til et barn og trykk E for ugagn-scenen. Hold deg unna den gule synskjeglen til de voksne: blir du sett,
+  stiger mistanken, og full mistanke betyr politiet.
+- Hver unge som griner gir kroner, en sjel og 45 dager mer livstid. Går livstiden til 0, kommer djevelen.
+- På kontoret (kjelleren i blokka): djevelens telefon gir oppdrag, lageret selger utstyr, og med 5 sjeler kan du
+  ansette Kevin.
 
 ## Installer (første gang)
 
@@ -36,5 +47,11 @@ Ingen pusher til `main`. Alt går via en pull request (PR), og **Paul vurderer o
    Fyll ut malen: hva er endret, hvorfor, hvordan det er sjekket.
 6. CI kjører typecheck og test på GitHub. Paul ser på PR-en, og fletter den inn når den er grønn og god.
 7. Etterpå: `git switch main`, `git pull`, `git branch -d <grenen>`.
+
+## Grafikk
+
+Pikselgrafikken er Kenneys **RPG Urban Pack** (CC0, fri bruk, også kommersielt):
+`public/assets/urban.png`, lisensen i `public/assets/urban-LICENSE.txt`. Hvilken rute som er hva: `src/map.ts`
+(`TILES`) og `src/content.ts` (`SPRITES`). Takk til Kenney (www.kenney.nl).
 
 Bruker du en kodeagent (Claude Code e.l.), leser den reglene i `AGENTS.md` og gjør disse stegene for deg.
