@@ -8,6 +8,25 @@ export const WALL = -2;
 export const MATTRESS = -3;
 export const PHONE = -4;
 export const CHALK = -5;
+/** The park fence: along the top or bottom, along a side, a corner, a gate post. */
+export const FENCE_H = -6;
+export const FENCE_V = -7;
+export const FENCE_C = -8;
+
+/** House walls, drawn by hand (the atlas has doors and windows, but no plain walls). */
+export type WallStyle = "hvit" | "gul" | "rod" | "mur" | "betong";
+export type WallPart = "vegg" | "vindu" | "dor";
+export const WALL_STYLES: WallStyle[] = ["hvit", "gul", "rod", "mur", "betong"];
+const WALL_PARTS: WallPart[] = ["vegg", "vindu", "dor"];
+const WALL_BASE = -100;
+export function wallTile(style: WallStyle, part: WallPart): number {
+  return WALL_BASE - WALL_STYLES.indexOf(style) * 10 - WALL_PARTS.indexOf(part);
+}
+export function readWall(id: number): { style: WallStyle; part: WallPart } | null {
+  if (id > WALL_BASE) return null;
+  const n = WALL_BASE - id;
+  return { style: WALL_STYLES[Math.floor(n / 10)], part: WALL_PARTS[n % 10] };
+}
 
 const T = {
   grass: 28,
@@ -20,12 +39,10 @@ const T = {
   water: [170, 171, 172, 197, 198, 199, 224, 225, 226],
   yard: [81, 82, 83, 108, 109, 110, 135, 136, 137],
   flatRoof: [89, 90, 91, 116, 117, 118, 143, 144, 145],
-  redRoof: 72,
-  orangeRoof: 180,
-  window: 256,
-  windowGreen: 258,
+  /** Roofs: top edge, ridge, middle, bottom edge; each left, middle, right. */
+  redRoof: [[17, 18, 19], [44, 45, 46], [71, 72, 73], [98, 99, 100]],
+  orangeRoof: [[125, 126, 127], [152, 153, 154], [179, 180, 181], [206, 207, 208]],
   door: 283,
-  doubleDoor: 284,
   glassDoor: 285,
   greyDoor: 312,
   shopWindow: [386, 387, 388],
@@ -37,7 +54,8 @@ const T = {
   lampFoot: 191,
   treeTop: 232,
   treeFoot: 259,
-  smallTree: 260,
+  smallTreeTop: 233,
+  smallTreeFoot: 260,
   shelf: 304,
   boxes: 273,
 };
@@ -100,13 +118,30 @@ function ninePatch(m: TileMap, x0: number, y0: number, x1: number, y1: number, t
   }
 }
 
-function roof(m: TileMap, x0: number, y0: number, x1: number, y1: number, t: number): void {
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) thing(m, x, y, t);
+/** A pitched roof seen from above: edges all round, the ridge on the second row. */
+function roof(m: TileMap, x0: number, y0: number, x1: number, y1: number, t: number[][]): void {
+  for (let y = y0; y <= y1; y++) {
+    const row = y === y0 ? t[0] : y === y1 ? t[3] : y === y0 + 1 && y1 - y0 >= 3 ? t[1] : t[2];
+    for (let x = x0; x <= x1; x++) thing(m, x, y, row[x === x0 ? 0 : x === x1 ? 2 : 1]);
+  }
+}
+
+/** A row of wall: windows, with doors where asked. */
+function facade(m: TileMap, x0: number, x1: number, y: number, style: WallStyle, doors: number[], windowsEvery = 1): void {
+  for (let x = x0; x <= x1; x++) {
+    const part: WallPart = doors.includes(x) ? "dor" : (x - x0) % windowsEvery === 0 && x !== x0 && x !== x1 ? "vindu" : "vegg";
+    thing(m, x, y, wallTile(style, part));
+  }
 }
 
 function tree(m: TileMap, x: number, y: number): void {
   over(m, x, y - 1, T.treeTop);
   thing(m, x, y, T.treeFoot);
+}
+
+function smallTree(m: TileMap, x: number, y: number): void {
+  over(m, x, y - 1, T.smallTreeTop);
+  thing(m, x, y, T.smallTreeFoot);
 }
 
 function lamp(m: TileMap, x: number, y: number): void {
@@ -130,10 +165,11 @@ export function buildStreet(): { map: TileMap; spots: Spot[] } {
   for (let y = 15; y <= 17; y++) for (const x of [10, 11, 36, 37]) ground(m, x, y, T.zebra);
 
   // North-west: three houses with fences.
+  const houseColours: WallStyle[] = ["hvit", "gul", "rod"];
   for (let k = 0; k < 3; k++) {
     const x0 = 2 + k * 6;
     roof(m, x0, 4, x0 + 4, 7, T.redRoof);
-    for (let i = 0; i < 5; i++) thing(m, x0 + i, 8, i === 2 ? T.door : T.window);
+    facade(m, x0, x0 + 4, 8, houseColours[k], [x0 + 2]);
   }
   for (let x = 1; x <= 19; x++) {
     if ((x - 4) % 6 === 0) continue; // a gate in front of each door
@@ -145,13 +181,22 @@ export function buildStreet(): { map: TileMap; spots: Spot[] } {
   // North-east: the school and its yard.
   ninePatch(m, 28, 7, 46, 12, T.yard);
   roof(m, 30, 2, 44, 5, T.redRoof);
-  for (let x = 30; x <= 44; x++) thing(m, x, 6, x === 37 ? T.doubleDoor : T.window);
+  facade(m, 30, 44, 6, "mur", [37], 2);
   tree(m, 28, 5);
   tree(m, 46, 5);
   thing(m, 45, 8, T.bin);
 
-  // South-west: the park.
+  // South-west: the park, with a fence round it and two ways in: from the crossing and from the road on the east.
   ninePatch(m, 1, 20, 18, 32, T.park);
+  const parkGates = new Set(["10,20", "11,20", "18,26", "18,27"]);
+  for (let y = 20; y <= 32; y++) {
+    for (let x = 1; x <= 18; x++) {
+      const side = x === 1 || x === 18, end = y === 20 || y === 32;
+      if (!side && !end) continue;
+      if (parkGates.has(`${x},${y}`)) ground(m, x, y, T.park[4]);
+      else thing(m, x, y, side && end ? FENCE_C : side ? FENCE_V : FENCE_H);
+    }
+  }
   ninePatch(m, 3, 23, 8, 26, T.water, true);
   tree(m, 12, 22);
   tree(m, 16, 22);
@@ -162,30 +207,29 @@ export function buildStreet(): { map: TileMap; spots: Spot[] } {
   thing(m, 13, 26, T.bench);
   thing(m, 14, 26, T.bin);
   lamp(m, 10, 27);
-  for (let x = 11; x <= 17; x++) thing(m, x, 32, T.hedge);
+  for (let x = 11; x <= 17; x++) thing(m, x, 31, T.hedge);
 
   // South-east: the kiosk and the block of flats with the cellar (the office).
-  roof(m, 28, 21, 33, 23, T.orangeRoof);
+  roof(m, 28, 20, 33, 23, T.orangeRoof);
   [T.shopWindow[0], T.shopWindow[1], T.shopWindow[2], T.glassDoor, T.shopWindow[0], T.shopWindow[2]].forEach((t, i) => thing(m, 28 + i, 24, t));
   ninePatch(m, 36, 21, 45, 26, T.flatRoof, true);
-  for (let x = 36; x <= 45; x++) {
-    thing(m, x, 27, T.windowGreen);
-    thing(m, x, 28, x === 40 ? T.greyDoor : T.windowGreen);
-  }
+  facade(m, 36, 45, 27, "betong", []);
+  facade(m, 36, 45, 28, "betong", [40]);
   thing(m, 42, 29, T.bin);
   tree(m, 30, 29);
   tree(m, 46, 31);
 
-  // A ring of trees around it all.
+  // A ring of trees around it all. The top row stands one tile in, so its crowns are on the map.
   for (let x = 0; x < W; x++) {
     if (x >= 20 && x <= 26) continue;
-    thing(m, x, 0, T.smallTree);
-    thing(m, x, H - 1, T.smallTree);
+    m.solid[x] = true;
+    smallTree(m, x, 1);
+    smallTree(m, x, H - 1);
   }
-  for (let y = 0; y < H; y++) {
+  for (let y = 2; y < H; y++) {
     if (y >= 13 && y <= 19) continue;
-    thing(m, 0, y, T.smallTree);
-    thing(m, W - 1, y, T.smallTree);
+    smallTree(m, 0, y);
+    smallTree(m, W - 1, y);
   }
   // The roads lead out of the map: block their ends.
   for (let x = 20; x <= 26; x++) { m.solid[x] = true; m.solid[(H - 1) * W + x] = true; }

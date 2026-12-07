@@ -23,27 +23,29 @@ export interface PrankDef {
   needs?: Item;
   /** Kroner you take. */
   kr?: number;
+  /** The kid's thing (chalk drawing, ice cream, balloon, ball) is gone afterwards. */
+  takesProp?: boolean;
 }
 
 export const PRANKS: Record<Prop, PrankDef[]> = {
   kritt: [
-    { label: "Bøtte med vann", dmg: 2, text: "Regnbuen renner ned i sluket." },
-    { label: "Stjel krittet", dmg: 1, kr: 1, text: "Du putter krittet i lomma. Hun ser seg rundt." },
+    { label: "Bøtte med vann", takesProp: true, dmg: 2, text: "Regnbuen renner ned i sluket." },
+    { label: "Stjel krittet", takesProp: true, dmg: 1, kr: 1, text: "Du putter krittet i lomma. Hun ser seg rundt." },
     { label: "«Den tegningen er stygg»", dmg: 1, text: "Hun ser på regnbuen. Så på deg. Leppa skjelver." },
   ],
   is: [
-    { label: "Mat måkene", dmg: 2, text: "Ti måker stuper ned. Isen er borte på to sekunder." },
+    { label: "Mat måkene", takesProp: true, dmg: 2, text: "Ti måker stuper ned. Isen er borte på to sekunder." },
     { label: "Slikk på isen hans", dmg: 2, text: "Du tar en stor slikk. Han vil ikke ha den mer." },
     { label: "«Isbilen er lagt ned»", dmg: 1, text: "Han ser på isen sin som om det er den siste i verden." },
   ],
   ballong: [
-    { label: "Nål på stang", dmg: 3, needs: "nal", text: "PANG. Hun står igjen med en snor." },
-    { label: "Klipp snora", dmg: 2, text: "Ballongen svever opp over skoletaket." },
+    { label: "Nål på stang", takesProp: true, dmg: 3, needs: "nal", text: "PANG. Hun står igjen med en snor." },
+    { label: "Klipp snora", takesProp: true, dmg: 2, text: "Ballongen svever opp over skoletaket." },
     { label: "«Ballonger er for babyer»", dmg: 1, text: "Hun gjemmer ballongen bak ryggen." },
   ],
   fotball: [
-    { label: "Punkter ballen", dmg: 3, needs: "nal", text: "Psssssss. Ballen blir til en pannekake." },
-    { label: "Spark ballen opp på taket", dmg: 2, text: "Den blir liggende i takrenna. For alltid." },
+    { label: "Punkter ballen", takesProp: true, dmg: 3, needs: "nal", text: "Psssssss. Ballen blir til en pannekake." },
+    { label: "Spark ballen opp på taket", takesProp: true, dmg: 2, text: "Den blir liggende i takrenna. For alltid." },
     { label: "«Messi har lagt opp»", dmg: 1, text: "Han har aldri hørt noe verre." },
   ],
 };
