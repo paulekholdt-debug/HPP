@@ -59,4 +59,7 @@ Pikselgrafikken er Kenneys **RPG Urban Pack** (CC0, fri bruk, også kommersielt)
 Stemmene i åpningsanimasjonen (`public/audio/intro/`) er laget med ElevenLabs (betalt Creator-abonnement, som
 tillater kommersiell bruk). Replikkene står i `src/script.ts`: endrer du en replikk, lag lydfila på nytt.
 
+Bakgrunnsmusikken er ikke i repoet: den er opphavsrettsbeskyttet. Legg en mp3 du selv har rett til å bruke i
+`public/audio/lokal/musikk.mp3` (git ignorerer mappa), så spiller spillet den i gata. Uten fila er spillet stille.
+
 Bruker du en kodeagent (Claude Code e.l.), leser den reglene i `AGENTS.md` og gjør disse stegene for deg.
