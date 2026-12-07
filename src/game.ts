@@ -1,8 +1,8 @@
 // The game: the loop, the scenes (intro, the world, the prank scene, game over), the dialogs.
 import {
-  ADULTS, CAMPAIGNS, HELP, KIDS, MAILS, MISSIONS, PRANKS, SPRITES, STEAL_CANDY, WARES,
+  ADULTS, BUS, CAMPAIGNS, HELP, HELPERS, ITEMS, KIDS, MAILS, MISSIONS, PRANKS, SPRITES, STEAL_CANDY, WARES,
   KIND_NAMES, NOISE_NAMES,
-  type AdultDef, type Item, type KidDef, type PrankDef, type Ware,
+  type AdultDef, type HelperDef, type Item, type KidDef, type Noise, type PrankDef, type Ware,
 } from "./content";
 import {
   FONT, MOOD_COLORS, TILE, UI, box, coin, drawMood, drawPerson, drawTile, eye, ghost, hourglass, text, walkFrame, wrap, type Dir,
@@ -12,7 +12,11 @@ import { Music } from "./music";
 import { drawIcon } from "./icons";
 import { Pc } from "./pc";
 import { sfx } from "./sfx";
-import { BARS, BOARD, CHALK, GYM_FLOOR, LOCKER, WALL_BARS, CELL_DOOR, buildOffice, buildPolice, buildSchool, buildStreet, findPath, isSolid, type Spot, type TileMap } from "./map";
+import {
+  BARS, BOARD, CHALK, GYM_FLOOR, LOCKER, POOL_FLOOR, WALL_BARS, CELL_DOOR, TILES, buildMall, buildOffice, buildPlayground, buildPolice,
+  buildPool, buildSchool, buildStreet, findPath, isSolid, type Spot, type TileMap,
+} from "./map";
+import { loadSettings, saveSettings, settings } from "./settings";
 import { ENDING, ENDING_JOB, ENDING_NO, SCRIPT, type Step } from "./script";
 import { load, save, wipe, type SaveData, type Where } from "./save";
 import {
@@ -39,6 +43,26 @@ interface Kid extends Person {
   candy: boolean;
   target: { x: number; y: number };
   wait: number;
+  /** How well the kid knows you, 0 to 3: keeps away from you, and from 2 calls out when you come. Fades with time. */
+  wary: number;
+  waryT: number;
+  /** The cards you have used on this kid: they hurt one step less the next time. */
+  seen: string[];
+}
+
+/** Someone you hired (Kevin, Vanessa): walks to a kid on their map and teases it while you do other things. */
+interface Helper {
+  def: HelperDef;
+  hired: boolean;
+  /** Seconds of conscience left. */
+  morale: number;
+  warned: boolean;
+  p: Person;
+  target: Kid | null;
+  path: { x: number; y: number }[];
+  t: number;
+  rest: number;
+  seenToast: number;
 }
 
 interface Adult extends Person {
@@ -78,6 +102,8 @@ interface PrankState {
   guardian: string | null;
   /** Inside the school: adults notice more. */
   school: boolean;
+  /** At least one card was played (the kid will remember you). */
+  played: boolean;
   /** What you have found out about the kid. */
   knowsWeak: boolean;
   knowsTough: boolean;
@@ -114,6 +140,21 @@ const SCHOOL_ALERT = 1.4;
 /** Waiting for the adult to look away: attention down, but the kid cheers up a little. */
 const WAIT_CALM = 35;
 
+/** Seconds until a kid forgets you one step. */
+const WARY_FADE = 90;
+/** A helper's conscience: seconds after hiring or a raise. */
+const MORALE = 180;
+
+/** The tutorial: one hint at a time, each until its step is done. The clock stands still until the first card is played. */
+const TUTORIAL = [
+  "Telefonen ringer. Gå bort til den røde telefonen og trykk E.",
+  "Gå ut døra nederst i kjelleren (E).",
+  "Emma tegner med kritt oppe til venstre i gata. Gå bort til henne og trykk E. Hold deg unna de gule feltene: der ser de voksne deg.",
+  "Velg et kort med piltastene og spill det med Enter. Hver unge er svak for én type (Ta, Erte, Lure) og tåler en annen. Les hintet om ungen.",
+  "Bråk får den voksne til å følge med (baren oppe til høyre). Blir den full, er du tatt. V venter, men da kommer ungen seg litt.",
+  "Unger som griner gir sjeler og livstid. Livstiden øverst går ned én dag hvert sekund nå. Få en unge til å grine, så ringer du djevelen igjen.",
+];
+
 const DIRS: Record<Dir, [number, number]> = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0] };
 
 export class Game {
@@ -133,11 +174,16 @@ export class Game {
   private missionIdx = 0;
   private missionActive = false;
   private missionCount = 0;
-  private kevin = newKevin();
+  private helpers: Helper[] = HELPERS.map(newHelper);
   private lastStage = 1;
+  /** The step of the tutorial (TUTORIAL.length: done). */
+  private tut = 0;
+  /** The menu (Esc): the line chosen, or null when it is closed. */
+  private menu: number | null = null;
 
   private maps: Record<Where, { map: TileMap; spots: Spot[] }> = {
     street: buildStreet(), office: buildOffice(), school: buildSchool(), police: buildPolice(),
+    lekeplass: buildPlayground(), senter: buildMall(), badet: buildPool(),
   };
   private where: Where = "office";
   /** Used-up wares in stock, by name. */
@@ -178,6 +224,7 @@ export class Game {
 
   constructor(private canvas: HTMLCanvasElement) {
     this.g = canvas.getContext("2d")!;
+    loadSettings();
     this.reset();
     this.resize();
     addEventListener("resize", () => this.resize());
@@ -203,7 +250,9 @@ export class Game {
     this.missionIdx = 0;
     this.missionActive = false;
     this.missionCount = 0;
-    this.kevin = newKevin();
+    this.helpers = HELPERS.map(newHelper);
+    this.tut = 0;
+    this.menu = null;
     this.seenFor = 0;
     this.schoolBan = 0;
     this.ringT = 0;
@@ -213,6 +262,7 @@ export class Game {
     this.kids = KIDS.map((def) => ({
       name: def.name, sprite: def.sprite, x: def.x, y: def.y, dir: "down" as Dir, moving: false, anim: 0,
       def, mood: GLAD, cryTimer: 0, candy: true, target: { x: def.x, y: def.y }, wait: Math.random() * 3,
+      wary: 0, waryT: 0, seen: [],
     }));
     this.adults = ADULTS.map((def) => ({
       name: def.name, sprite: def.sprite, x: def.path[0].x, y: def.path[0].y, dir: def.looks?.[0] ?? "right",
@@ -240,7 +290,10 @@ export class Game {
     return {
       stats: { ...this.stats }, items: [...this.items], stock: { ...this.stock },
       missionIdx: this.missionIdx, missionActive: this.missionActive, missionCount: this.missionCount,
-      kevin: { hired: this.kevin.hired, morale: this.kevin.morale }, lastStage: this.lastStage,
+      kevin: { hired: this.helper("Kevin").hired, morale: this.helper("Kevin").morale }, lastStage: this.lastStage,
+      helpers: Object.fromEntries(this.helpers.map((h) => [h.def.name, { hired: h.hired, morale: h.morale }])),
+      kids: Object.fromEntries(this.kids.map((k) => [k.name, { wary: k.wary, seen: [...k.seen] }])),
+      tut: this.tut,
       where: this.where, x: this.player.x, y: this.player.y, bank: this.bank,
       mails: [...this.mails], read: [...this.read], bonusDone: [...this.bonusDone], campaigns: [...this.campaigns],
       timesCaught: this.timesCaught, bought: this.bought, hired: this.hired,
@@ -250,12 +303,20 @@ export class Game {
   private restore(d: SaveData): void {
     this.reset();
     this.stats = { ...d.stats };
-    this.items = new Set(d.items.filter((i): i is Item => i === "nal"));
+    this.items = new Set(d.items.filter((i): i is Item => (ITEMS as string[]).includes(i)));
     this.stock = { ...d.stock };
     this.missionIdx = Math.min(d.missionIdx, MISSIONS.length);
     this.missionActive = d.missionActive && this.missionIdx < MISSIONS.length;
     this.missionCount = d.missionCount;
-    this.kevin = { ...newKevin(), hired: d.kevin.hired, morale: d.kevin.morale };
+    for (const h of this.helpers) {
+      const saved = d.helpers?.[h.def.name] ?? (h.def.name === "Kevin" ? d.kevin : undefined);
+      if (saved) Object.assign(h, { hired: saved.hired, morale: saved.morale });
+    }
+    for (const k of this.kids) {
+      const saved = d.kids?.[k.name];
+      if (saved) Object.assign(k, { wary: Math.max(0, Math.min(3, saved.wary)), seen: [...saved.seen] });
+    }
+    this.tut = d.tut ?? TUTORIAL.length;
     this.lastStage = d.lastStage;
     this.where = d.where;
     Object.assign(this.player, { x: d.x, y: d.y, dir: "down", moving: false });
@@ -372,26 +433,88 @@ export class Game {
       return;
     }
     if (this.dialog) { this.updateDialog(); return; }
+    if (this.menu !== null) { this.updateMenu(); return; }
     if (this.pc) {
       this.pc.update();
       if (!this.pc.open) this.pc = null;
       return;
     }
 
+    this.updateTutorial();
     this.updateClock(dt);
     if (this.scene === "prank") this.updatePrank();
+    else if (this.hit("escape")) this.menu = 0;
     else this.updateWorld(dt);
   }
 
+  // ---------- the tutorial ----------
+
+  /** Move the tutorial on when its step is done. */
+  private updateTutorial(): void {
+    if (this.tut >= TUTORIAL.length) return;
+    const done = [
+      () => this.missionActive || this.missionIdx > 0,
+      () => this.where === "street",
+      () => this.scene === "prank",
+      () => !!this.prank?.played || this.scene !== "prank",
+      () => this.scene !== "prank",
+      () => this.missionIdx > 0,
+    ][this.tut]();
+    if (!done) return;
+    this.tut++;
+    if (this.tut === TUTORIAL.length) this.toast("Opplæringen er ferdig. Esc åpner menyen med lyd og taster.");
+  }
+
+  /** The tutorial's hint now, or null. */
+  private tutorialHint(): string | null {
+    return this.tut < TUTORIAL.length ? TUTORIAL[this.tut] : null;
+  }
+
+  // ---------- the menu (Esc) ----------
+
+  private menuRows(): { label: string; vol?: "music" | "sfx" | "voice"; act?: () => void }[] {
+    return [
+      { label: "Fortsett", act: () => { this.menu = null; } },
+      { label: "Musikk", vol: "music" },
+      { label: "Lydeffekter", vol: "sfx" },
+      { label: "Stemmer", vol: "voice" },
+      ...(this.tut < TUTORIAL.length ? [{ label: "Hopp over opplæringen", act: () => { this.tut = TUTORIAL.length; this.menu = null; } }] : []),
+      { label: "Lagre og gå til start", act: () => { this.store(); this.saved = load(); this.reset(); this.scene = "intro"; } },
+    ];
+  }
+
+  private updateMenu(): void {
+    const rows = this.menuRows(), sel = this.menu!;
+    if (this.hit("escape")) { this.menu = null; return; }
+    if (this.hit("arrowdown", "s")) { this.menu = (sel + 1) % rows.length; sfx("blip", 0.4); }
+    if (this.hit("arrowup", "w")) { this.menu = (sel + rows.length - 1) % rows.length; sfx("blip", 0.4); }
+    const row = rows[sel];
+    if (row.vol) {
+      const by = this.hit("arrowright", "d") ? 0.1 : this.hit("arrowleft", "a") ? -0.1 : 0;
+      if (by) this.setVolume(row.vol, settings[row.vol] + by);
+    } else if (this.confirm()) row.act?.();
+  }
+
+  private setVolume(k: "music" | "sfx" | "voice", v: number): void {
+    settings[k] = Math.round(Math.max(0, Math.min(1, v)) * 10) / 10;
+    saveSettings();
+    sfx("blip", 0.6);
+  }
+
   private updateClock(dt: number): void {
-    this.stats = passTime(this.stats, dt);
+    // the tutorial: time stands still until the first card is played
+    if (this.tut > 3) this.stats = passTime(this.stats, dt);
     for (const k of this.kids) {
       if (k.cryTimer > 0) {
         k.cryTimer -= dt;
         if (k.cryTimer <= 0) { k.mood = GLAD; k.candy = true; }
       }
+      if (k.wary > 0) {
+        k.waryT += dt;
+        if (k.waryT >= WARY_FADE) { k.wary--; k.waryT = 0; }
+      }
     }
-    if (this.kevin.hired) this.updateKevin(dt);
+    for (const h of this.helpers) if (h.hired) this.updateHelper(h, dt);
     if (this.phoneRinging() && this.where === "office" && this.scene === "world") {
       this.ringT -= dt;
       if (this.ringT <= 0) { sfx("phone", 0.5); this.ringT = 5.5; }
@@ -415,60 +538,65 @@ export class Game {
     return m.finale ? this.stats.sjeler >= m.finale : true;
   }
 
-  // ---------- Kevin ----------
+  // ---------- the helpers (Kevin, Vanessa) ----------
 
-  private updateKevin(dt: number): void {
-    const kv = this.kevin, p = kv.p, street = this.maps.street.map;
-    kv.morale -= dt;
-    if (kv.morale < 60 && !kv.warned) {
-      kv.warned = true;
-      this.toast("Kevin: «Sjef, jeg vet ikke om dette er greit.» Gi ham lønnsøkning på kontoret.");
+  private helper(name: string): Helper {
+    return this.helpers.find((h) => h.def.name === name)!;
+  }
+
+  private updateHelper(h: Helper, dt: number): void {
+    const p = h.p, area = h.def.area, m = this.maps[area].map, name = h.def.name;
+    h.morale -= dt * (this.items.has("bok") ? 0.5 : 1);
+    if (h.morale < 60 && !h.warned) {
+      h.warned = true;
+      this.toast(`${name}: «Sjef, jeg vet ikke om dette er greit.» Gi ${name} lønnsøkning på kontoret.`);
     }
-    if (kv.morale <= 0) {
-      kv.hired = false;
-      this.toast("Kevin har sluttet. Han skal begynne i speideren.");
+    if (h.morale <= 0) {
+      h.hired = false;
+      this.toast(name === "Kevin" ? "Kevin har sluttet. Han skal begynne i speideren." : `${name} har sluttet. Hun skal bli dyrepasser.`);
       return;
     }
-    if (kv.rest > 0) { kv.rest -= dt; p.moving = false; return; }
-    const k = kv.target;
+    if (h.rest > 0) { h.rest -= dt; p.moving = false; return; }
+    const k = h.target;
     if (!k || k.mood === 0 || k.cryTimer > 0) {
-      const free = this.kids.filter((c) => (c.def.area ?? "street") === "street" && c.mood > 0 && c.cryTimer <= 0);
-      kv.target = free.length ? free[Math.floor(Math.random() * free.length)] : null;
-      kv.path = kv.target ? findPath(street, p, kv.target) : [];
-      kv.t = 0;
-      if (!kv.target) p.moving = false;
+      const free = this.kids.filter((c) => (c.def.area ?? "street") === area && c.mood > 0 && c.cryTimer <= 0);
+      h.target = free.length ? free[Math.floor(Math.random() * free.length)] : null;
+      h.path = h.target ? findPath(m, p, h.target) : [];
+      h.t = 0;
+      if (!h.target) p.moving = false;
       return;
     }
-    const next = kv.path[0];
+    const speed = this.items.has("sykkel") ? 5.2 : 2.6;
+    const next = h.path[0];
     if (next) {
       const dx = next.x - p.x, dy = next.y - p.y;
-      if (Math.hypot(dx, dy) < 0.12) { kv.path.shift(); return; }
-      this.move(p, dx, dy, 2.6, dt, street);
+      if (Math.hypot(dx, dy) < 0.12) { h.path.shift(); return; }
+      this.move(p, dx, dy, speed, dt, m);
       return;
     }
-    if (Math.hypot(k.x - p.x, k.y - p.y) > 1.6) { kv.path = findPath(street, p, k); return; }
+    if (Math.hypot(k.x - p.x, k.y - p.y) > 1.6) { h.path = findPath(m, p, k); return; }
     // next to the kid: at it
     p.moving = false;
     p.dir = Math.abs(k.x - p.x) > Math.abs(k.y - p.y) ? (k.x < p.x ? "left" : "right") : (k.y < p.y ? "up" : "down");
-    kv.t += dt;
-    const seer = this.adults.find((a) => (a.def.area ?? "street") === "street" && this.inCone(a, p));
+    h.t += dt;
+    const seer = this.adults.find((a) => (a.def.area ?? "street") === area && this.inCone(a, p));
     if (seer) {
       this.stats = addSuspicion(this.stats, 8);
-      if (this.time - kv.seenToast > 6) { kv.seenToast = this.time; this.toast(`${seer.name} så Kevin! Han stikker av. +8 mistanke.`); }
-      kv.target = null;
-      kv.rest = 3;
+      if (this.time - h.seenToast > 6) { h.seenToast = this.time; this.toast(`${seer.name} så ${name}! Stikker av. +8 mistanke.`); }
+      h.target = null;
+      h.rest = 3;
       return;
     }
-    if (kv.t >= 4) {
-      kv.t = 0;
+    if (h.t >= 4) {
+      h.t = 0;
       k.mood = lowerMood(k.mood, 1);
       if (k.mood === 0) {
         const kr = 2 + Math.floor(Math.random() * 4);
         this.stats = kidCried(this.stats, kr);
         k.cryTimer = CRY_SECONDS;
-        this.toast(`Kevin fikk ${k.name} til å grine. +1 sjel, +${kr} kr.`);
-        kv.target = null;
-        kv.rest = 2;
+        this.toast(`${name} fikk ${k.name} til å grine. +1 sjel, +${kr} kr.`);
+        h.target = null;
+        h.rest = 2;
       }
     }
   }
@@ -523,9 +651,9 @@ export class Game {
     return this.maps[this.where].map;
   }
 
-  /** Places where adults watch you (the street and the school). */
+  /** Places where adults watch you (all but the office and the police station). */
   private watched(): boolean {
-    return this.where === "street" || this.where === "school";
+    return this.where !== "office" && this.where !== "police";
   }
 
   private kidsHere(): Kid[] {
@@ -552,6 +680,15 @@ export class Game {
 
   private updateKid(k: Kid, dt: number): void {
     if (k.mood === 0) { k.moving = false; k.dir = "down"; return; }
+    // a kid who knows you keeps away: walks off when you come close (but never far from its place)
+    const p = this.player, near = Math.hypot(p.x - k.x, p.y - k.y);
+    if (k.wary > 0 && near < 1.3 + k.wary * 0.6) {
+      const ax = (k.x - p.x) / (near || 1), ay = (k.y - p.y) / (near || 1);
+      const tx = clamp(k.x + ax, k.def.x - 2.5, k.def.x + 2.5), ty = clamp(k.y + ay, k.def.y - 1.5, k.def.y + 1.5);
+      this.move(k, tx - k.x, ty - k.y, 1.2 + 0.5 * k.wary, dt);
+      k.target = { x: k.x, y: k.y };
+      return;
+    }
     const dx = k.target.x - k.x, dy = k.target.y - k.y;
     if (Math.hypot(dx, dy) < 0.05) {
       k.moving = false;
@@ -814,6 +951,11 @@ export class Game {
         this.where = "street";
         Object.assign(this.player, { x: 37.5, y: 7.7, dir: "down" });
         break;
+      case "bus": this.bus(); break;
+      case "busBack":
+        this.where = "street";
+        Object.assign(this.player, { x: 26.5, y: 12.7, dir: "down" });
+        break;
       case "kiosk":
         this.openDialog("Kiosken", ["Stengt. Det henger en lapp i vinduet: «Godteritjuv i området. Vær på vakt.»"]);
         break;
@@ -822,6 +964,23 @@ export class Game {
       case "hire": this.hire(); break;
       case "ads": this.ads(); break;
     }
+  }
+
+  /** The bus stop on the street: to the playground, the shopping centre, the swimming hall, each from its stage. */
+  private bus(): void {
+    const st = stage(this.stats.sjeler);
+    this.openDialog("Bussholdeplassen", ["Bussen går hvert minutt. Den er alltid tom. Sjåføren har horn."], [
+      ...BUS.map((b) => ({
+        label: st >= b.stage ? b.name : `${b.name} (trinn ${b.stage}: ${STAGES[b.stage - 1].sjeler} sjeler)`,
+        disabled: st < b.stage,
+        act: () => {
+          this.where = b.area;
+          Object.assign(this.player, { x: b.at.x, y: b.at.y, dir: "up", moving: false });
+          this.toast(`${b.name}.`);
+        },
+      })),
+      { label: "Lukk", act: () => {} },
+    ]);
   }
 
   private ads(): void {
@@ -854,6 +1013,7 @@ export class Game {
     this.pc = new Pc({
       kroner: () => this.stats.kroner,
       mistanke: () => this.stats.mistanke,
+      stage: () => stage(this.stats.sjeler),
       has: (i) => this.items.has(i),
       stock: (w) => this.stock[w.name] ?? 0,
       buy: (w) => {
@@ -890,7 +1050,7 @@ export class Game {
     const m = MISSIONS[this.missionIdx];
     if (m?.finale) {
       if (this.stats.sjeler >= m.finale) {
-        this.openDialog("Djevelen", ["«Tjue sjeler. Bli der du er. Jeg kommer ned.»"], [
+        this.openDialog("Djevelen", ["«Tretti sjeler. Bli der du er. Jeg kommer ned.»"], [
           { label: "Jeg venter.", act: () => this.startEnding() },
         ], "devil");
       } else {
@@ -914,37 +1074,44 @@ export class Game {
   }
 
   private hire(): void {
-    const need = STAGES[1].sjeler;
-    if (stage(this.stats.sjeler) < 2) {
-      this.openDialog("Rekruttering", [`Låst. Åpner på trinn 2 (Nabolaget): ${need} sjeler. Du har ${this.stats.sjeler}.`]);
-    } else if (!this.kevin.hired) {
-      this.openDialog("Rekruttering", ["Kevin, 15. Gjør hva som helst for penger.", "Han går rundt i gata og erter unger mens du gjør andre ting. Hver unge han får til å grine gir deg en sjel. Men blir han sett, stiger mistanken."], [
-        {
-          label: "Ansett Kevin: 50 kr",
-          disabled: this.stats.kroner < 50,
-          act: () => {
-            this.stats = { ...this.stats, kroner: this.stats.kroner - 50 };
-            this.kevin = { ...newKevin(), hired: true, morale: 180 };
-            this.toast("Kevin er ansatt. Han er ute i gata nå: se etter den røde capsen.");
-          },
-        },
-        { label: "Lukk", act: () => {} },
-      ]);
-    } else {
-      this.openDialog("Rekruttering", [`Kevin jobber. Samvittigheten hans holder i ${Math.ceil(this.kevin.morale)} sekunder til.`], [
-        {
-          label: "Gi Kevin lønnsøkning: 30 kr",
-          disabled: this.stats.kroner < 30,
-          act: () => {
-            this.stats = { ...this.stats, kroner: this.stats.kroner - 30 };
-            this.kevin.morale = 180;
-            this.kevin.warned = false;
-            this.toast("Kevin: «Takk, sjef. Jeg glemte helt at jeg hadde samvittighet.»");
-          },
-        },
-        { label: "Lukk", act: () => {} },
-      ]);
+    const st = stage(this.stats.sjeler);
+    const open = this.helpers.filter((h) => st >= h.def.stage);
+    if (open.length === 0) {
+      this.openDialog("Rekruttering", [`Låst. Åpner på trinn 2 (Nabolaget): ${STAGES[1].sjeler} sjeler. Du har ${this.stats.sjeler}.`]);
+      return;
     }
+    const lines = this.helpers.map((h) => {
+      const d = h.def;
+      if (st < d.stage) return `${d.name}: åpner på trinn ${d.stage}.`;
+      if (h.hired) return `${d.name} jobber (${BUS.find((b) => b.area === d.area)?.name ?? "gata"}). Samvittigheten holder i ${Math.ceil(h.morale)} sekunder til.`;
+      return `${d.name}, ${d.age}. ${d.text}`;
+    });
+    this.openDialog("Rekruttering", [...lines, "", "Hver unge de får til å grine gir deg en sjel. Men blir de sett, stiger mistanken."], [
+      ...open.map((h) => {
+        const d = h.def, raise = Math.round(d.price * 0.6);
+        return h.hired
+          ? {
+            label: `Gi ${d.name} lønnsøkning: ${raise} kr`,
+            disabled: this.stats.kroner < raise,
+            act: () => {
+              this.stats = { ...this.stats, kroner: this.stats.kroner - raise };
+              Object.assign(h, { morale: MORALE, warned: false });
+              this.toast(`${d.name}: «Takk, sjef. Jeg glemte helt at jeg hadde samvittighet.»`);
+            },
+          }
+          : {
+            label: `Ansett ${d.name}: ${d.price} kr`,
+            disabled: this.stats.kroner < d.price,
+            act: () => {
+              this.stats = { ...this.stats, kroner: this.stats.kroner - d.price };
+              Object.assign(h, { ...newHelper(d), hired: true, morale: MORALE });
+              const where = d.area === "street" ? "ute i gata" : `på ${BUS.find((b) => b.area === d.area)?.name.toLowerCase()}`;
+              this.toast(`${d.name} er ansatt og er ${where} nå. Se etter capsen.`);
+            },
+          };
+      }),
+      { label: "Lukk", act: () => {} },
+    ]);
   }
 
   // ---------- the prank scene ----------
@@ -966,12 +1133,19 @@ export class Game {
       if (w.card && (this.stock[w.name] ?? 0) > 0) { options.push(w.card); fromWare.set(w.card, w); }
     }
     const school = (k.def.area ?? "street") === "school";
+    const log = [`${k.name} (${k.def.age}) ${introLine(k.def.prop)} ${k.def.hint}`, "Finn det som svir. Hvert kort kan brukes én gang."];
+    let alert = guardian ? Math.floor(Math.random() * 15) : null;
+    // a kid who knows you well calls out: more suspicion, and the adult is already looking
+    if (k.wary >= 2) {
+      this.stats = addSuspicion(this.stats, 6 * k.wary);
+      if (alert !== null) alert += 15 * k.wary;
+      log[1] = `${k.name} roper: «Det er ham igjen!» +${6 * k.wary} mistanke.${guardian ? ` ${guardian.name} ser bort hit.` : ""}`;
+      sfx("caught", 0.4);
+    } else if (k.wary === 1) log[1] = `${k.name} ser mistenksomt på deg. Kort du har brukt på ${k.name} før, svir mindre.`;
     this.prank = {
-      kid: k, options, sel: 0, fromWare,
-      log: [`${k.name} (${k.def.age}) ${introLine(k.def.prop)} ${k.def.hint}`, "Finn det som svir. Hvert kort kan brukes én gang."],
-      alert: guardian ? Math.floor(Math.random() * 15) : null,
+      kid: k, options, sel: 0, fromWare, log, alert,
       guardian: guardian?.name ?? null,
-      school, knowsWeak: false, knowsTough: false,
+      school, played: false, knowsWeak: false, knowsTough: false,
       ended: false,
       cried: false,
       propGone: false,
@@ -997,8 +1171,19 @@ export class Game {
   }
 
   private flee(): void {
+    const pr = this.prank;
+    if (pr?.played) {
+      // the kid remembers you
+      pr.kid.wary = Math.min(3, pr.kid.wary + 1);
+      pr.kid.waryT = 0;
+    }
     this.prank = null;
     this.scene = "world";
+  }
+
+  /** How loud a card is now: soft shoes make every card one step quieter. */
+  private noise(o: PrankDef): Noise {
+    return (this.items.has("sko") ? Math.max(0, o.noise - 1) : o.noise) as Noise;
   }
 
   /** Wait for the adult to look away: attention down, the kid cheers up one step. */
@@ -1014,7 +1199,7 @@ export class Game {
   }
 
   /** How much a card hurts this kid now, and why. */
-  private damage(o: PrankDef): { dmg: number; notes: string[]; weak: boolean; tough: boolean } {
+  private damage(o: PrankDef): { dmg: number; notes: string[]; weak: boolean; tough: boolean; seen: boolean } {
     const pr = this.prank!, def = pr.kid.def;
     let dmg = o.dmg;
     const notes: string[] = [];
@@ -1022,7 +1207,9 @@ export class Game {
     if (weak) { dmg += 1; notes.push("Det traff et ømt punkt."); }
     if (tough) { dmg = Math.max(0, dmg - 1); notes.push(`${pr.kid.name} bryr seg ikke så mye.`); }
     if (o.kind === "erte" && pr.propGone) { dmg += 1; notes.push("Rett i såret: tingen er jo borte."); }
-    return { dmg, notes, weak, tough };
+    const seen = pr.kid.seen.includes(o.label);
+    if (seen) { dmg = Math.max(0, dmg - 1); notes.push(`Den har ${pr.kid.name} sett før.`); }
+    return { dmg, notes, weak, tough, seen };
   }
 
   private doPrank(i: number): void {
@@ -1033,6 +1220,8 @@ export class Game {
     const k = pr.kid;
     const before = k.mood;
     const hit = this.damage(o);
+    pr.played = true;
+    if (!k.seen.includes(o.label)) k.seen.push(o.label);
     if (hit.weak) pr.knowsWeak = true;
     if (hit.tough) pr.knowsTough = true;
     k.mood = lowerMood(k.mood, hit.dmg);
@@ -1071,7 +1260,7 @@ export class Game {
     pr.log = [o.text, [...hit.notes, change].join(" ")];
     if (pr.options.length === 0) pr.log.push("Du har ikke flere kort: gå din vei (Esc).");
     if (pr.alert !== null) {
-      pr.alert += NOISE_ALERT[o.noise] * (pr.school ? SCHOOL_ALERT : 1) + Math.random() * 8;
+      pr.alert += NOISE_ALERT[this.noise(o)] * (pr.school ? SCHOOL_ALERT : 1) + Math.random() * 8;
       if (pr.alert >= 100) {
         pr.alert = 100;
         k.mood = Math.min(GLAD, k.mood + 1);
@@ -1141,6 +1330,7 @@ export class Game {
     this.renderHud();
     this.renderToasts();
     if (this.pc) this.pc.render(this.g, this.w, this.h);
+    if (this.menu !== null) this.renderMenu();
     if (this.dialog) this.renderDialog(this.dialog);
   }
 
@@ -1153,7 +1343,7 @@ export class Game {
     const viewH = this.h - top;
     const cx = mapW <= this.w ? (mapW - this.w) / 2 : clamp(p.x * ts - this.w / 2, 0, mapW - this.w);
     const cy = mapH <= viewH ? (mapH - viewH) / 2 - top : clamp(p.y * ts - viewH / 2, 0, mapH - viewH) - top;
-    g.fillStyle = this.where === "street" ? "#2f5d2a" : "#111827";
+    g.fillStyle = this.where === "street" || this.where === "lekeplass" ? "#2f5d2a" : "#111827";
     g.fillRect(0, 0, this.w, this.h);
 
     const x0 = Math.max(0, Math.floor(cx / ts)), x1 = Math.min(m.w - 1, Math.floor((cx + this.w) / ts));
@@ -1169,9 +1359,8 @@ export class Game {
       for (const a of this.adultsHere()) this.drawCone(a, sx, sy, ts);
       for (const k of this.kidsHere()) people.push({ y: k.y, draw: () => this.drawKid(k, sx, sy, ts) });
       for (const a of this.adultsHere()) people.push({ y: a.y, draw: () => this.drawPersonAt(a, sx, sy, ts) });
-      if (this.where === "street" && this.kevin.hired) {
-        const kp = this.kevin.p;
-        people.push({ y: kp.y, draw: () => this.drawKevin(sx, sy, ts) });
+      for (const h of this.helpers) {
+        if (h.hired && h.def.area === this.where) people.push({ y: h.p.y, draw: () => this.drawHelper(h, sx, sy, ts) });
       }
     }
     people.push({ y: p.y, draw: () => this.drawPersonAt(p, sx, sy, ts) });
@@ -1193,13 +1382,15 @@ export class Game {
       text(g, "Betjenten", sx(9.5), sy(2.9) - ts - 6, 12, "#93c5fd", "center", true);
       text(g, "POLITI", sx(9.9), sy(0.75), 14, "#93c5fd", "center", true);
     } else if (this.where !== "office") {
+      const light = this.where === "badet"; // names in dark letters on the light tiles of the swimming hall
       for (const k of this.kidsHere()) {
         drawMood(g, k.mood, sx(k.x), sy(k.y) - ts * 1.05, Math.max(2, S - 0.5));
-        text(g, k.name, sx(k.x), sy(k.y) + 14, 12, "#fff", "center", true);
+        text(g, k.name, sx(k.x), sy(k.y) + 14, 12, light ? "#1f2937" : "#fff", "center", true);
+        if (k.wary > 0) text(g, k.wary >= 2 ? "kjenner deg!" : "på vakt", sx(k.x), sy(k.y) + 28, 12, k.wary >= 2 ? "#f87171" : "#fdba74", "center", true);
       }
       for (const a of this.adultsHere()) {
         if (a.sees) text(g, "!", sx(a.x), sy(a.y) - ts * 1.05, 26, "#ef4444", "center", true);
-        text(g, a.name, sx(a.x), sy(a.y) + 14, 11, "#e5e7eb", "center");
+        text(g, a.name, sx(a.x), sy(a.y) + 14, 11, light ? "#374151" : "#e5e7eb", "center");
       }
     } else {
       if (this.phoneRinging() && Math.floor(this.time * 3) % 2 === 0) text(g, "!", sx(2.8), sy(5.9), 28, "#facc15", "center", true);
@@ -1224,6 +1415,51 @@ export class Game {
       text(g, s, this.w / 2, this.h - 44, 16, "#facc15", "center", true);
     }
     text(g, HELP, 12, this.h - 10, 12, "rgba(255,255,255,.7)");
+    this.renderTutorial(12, 56);
+  }
+
+  /** The tutorial's hint in a box, at x, y. */
+  private renderTutorial(x: number, y: number): void {
+    const hint = this.tutorialHint();
+    if (!hint) return;
+    const g = this.g, w = Math.min(360, this.w * 0.34);
+    const lines = wrap(g, hint, w - 28, 14);
+    box(g, x, y, w, 40 + lines.length * 19, "#4ade80");
+    text(g, `Opplæring ${this.tut + 1}/${TUTORIAL.length}`, x + 14, y + 22, 13, "#4ade80", "left", true);
+    lines.forEach((l, i) => text(g, l, x + 14, y + 44 + i * 19, 14, UI.text));
+  }
+
+  private renderMenu(): void {
+    const g = this.g, rows = this.menuRows(), sel = this.menu!;
+    g.fillStyle = "rgba(0,0,0,.6)"; g.fillRect(0, 0, this.w, this.h);
+    const keys = [
+      "Piltaster/WASD: gå", "E, mellomrom eller Enter: gjør noe", "Esc: meny, lukk, gå din vei",
+      "M: musikk av/på", "I kortspillet: piltaster velger, Enter spiller, V venter",
+    ];
+    const W = Math.min(520, this.w - 40), H = 90 + rows.length * 44 + 30 + keys.length * 20;
+    const x = (this.w - W) / 2, y = Math.max(56, (this.h - H) / 2);
+    box(g, x, y, W, H);
+    text(g, "Meny", x + 24, y + 38, 22, UI.gold, "left", true);
+    rows.forEach((r, i) => {
+      const ry = y + 60 + i * 44, on = i === sel;
+      box(g, x + 20, ry, W - 40, 36, on ? UI.gold : "#5b4a3a", on ? "rgba(255,255,255,.08)" : "rgba(255,255,255,.03)");
+      text(g, `${on ? "> " : ""}${r.label}`, x + 34, ry + 24, 16, on ? UI.gold : UI.text, "left", on);
+      this.hits.push({ x: x + 20, y: ry, w: W - 40, h: 36, fn: () => { this.menu = i; if (r.act) r.act(); } });
+      if (r.vol) {
+        const v = settings[r.vol], bw = 160, bx = x + W - 40 - bw - 50;
+        text(g, "<", bx - 14, ry + 24, 16, UI.muted, "center", true);
+        g.fillStyle = "#3f3446"; g.fillRect(bx, ry + 12, bw, 12);
+        g.fillStyle = UI.gold; g.fillRect(bx, ry + 12, bw * v, 12);
+        text(g, ">", bx + bw + 14, ry + 24, 16, UI.muted, "center", true);
+        text(g, `${Math.round(v * 100)} %`, x + W - 34, ry + 24, 14, UI.text, "right");
+        const vol = r.vol;
+        this.hits.push({ x: bx - 26, y: ry, w: 26, h: 36, fn: () => this.setVolume(vol, settings[vol] - 0.1) });
+        this.hits.push({ x: bx, y: ry, w: bw + 26, h: 36, fn: () => this.setVolume(vol, settings[vol] + 0.1) });
+      }
+    });
+    let ky = y + 60 + rows.length * 44 + 26;
+    text(g, "Taster", x + 24, ky, 15, UI.gold, "left", true);
+    for (const k of keys) { ky += 20; text(g, k, x + 24, ky, 13, UI.muted); }
   }
 
   private drawPersonAt(p: Person, sx: (x: number) => number, sy: (y: number) => number, ts: number): void {
@@ -1231,16 +1467,16 @@ export class Game {
     drawPerson(this.g, p.sprite, p.dir, frame, sx(p.x), sy(p.y), ts);
   }
 
-  /** Kevin: a teenager with a red cap, his name, and dots while he is at a kid. */
-  private drawKevin(sx: (x: number) => number, sy: (y: number) => number, ts: number): void {
-    const g = this.g, kv = this.kevin, p = kv.p, px = ts / TILE;
+  /** A helper: a teenager with a coloured cap, the name, and dots while at a kid. */
+  private drawHelper(h: Helper, sx: (x: number) => number, sy: (y: number) => number, ts: number): void {
+    const g = this.g, p = h.p, px = ts / TILE;
     const x = sx(p.x), y = sy(p.y);
     drawPerson(g, p.sprite, p.dir, walkFrame(p.moving, p.anim), x, y, ts * 0.95);
-    g.fillStyle = "#dc2626";
+    g.fillStyle = h.def.cap;
     g.fillRect(x - 5 * px, y - ts * 0.95 + 1 * px, 10 * px, 3 * px);
     g.fillRect(x + (p.dir === "left" ? -8 : 3) * px, y - ts * 0.95 + 3 * px, 5 * px, 1.5 * px);
-    text(g, "Kevin", x, y + 14, 12, "#fca5a5", "center", true);
-    if (kv.target && !p.moving && kv.t > 0) {
+    text(g, h.def.name, x, y + 14, 12, "#fca5a5", "center", true);
+    if (h.target && !p.moving && h.t > 0) {
       const dots = ".".repeat(1 + (Math.floor(this.time * 3) % 3));
       box(g, x - 22, y - ts * 1.6, 44, 24, UI.muted);
       text(g, dots, x, y - ts * 1.6 + 17, 16, UI.text, "center", true);
@@ -1351,11 +1587,13 @@ export class Game {
     // the place: sky, a strip of the place, ground
     g.fillStyle = "#bfe3f5"; g.fillRect(0, 0, W, H);
     const t = 64;
-    const indoor = { klasserom: BOARD, korridor: LOCKER, gymsal: WALL_BARS } as Partial<Record<KidDef["place"], number>>;
+    const indoor = {
+      klasserom: BOARD, korridor: LOCKER, gymsal: WALL_BARS, kjopesenter: TILES.shopWindow[1], svommehall: TILES.water[4],
+    } as Partial<Record<KidDef["place"], number>>;
     const wallTile = indoor[k.def.place];
     if (wallTile !== undefined) {
       g.fillStyle = "#4b4453"; g.fillRect(0, 0, W, floorY);
-      const floorTile = k.def.place === "gymsal" ? GYM_FLOOR : 117;
+      const floorTile = { gymsal: GYM_FLOOR, svommehall: POOL_FLOOR, kjopesenter: TILES.sidewalk }[k.def.place as string] ?? 117;
       for (let x = 0; x < W; x += t) {
         for (let y = floorY - big * 1.9 + 2 * t; y < floorY; y += t) drawTile(g, floorTile, x, y, t);
         if (wallTile === BOARD) continue;
@@ -1369,13 +1607,13 @@ export class Game {
       }
     }
     const back = k.def.place === "skolegard" ? 72 : 28;
-    const floor = k.def.place === "park" ? 28 : k.def.place === "skolegard" ? 109 : 36;
+    const floor = k.def.place === "park" ? 28 : k.def.place === "skolegard" ? 109 : k.def.place === "lekeplass" ? 109 : 36;
     for (let x = 0; wallTile === undefined && x < W; x += t) {
       drawTile(g, back, x, floorY - big * 1.9, t);
       drawTile(g, back, x, floorY - big * 1.9 + t, t);
       for (let y = floorY - big * 1.9 + 2 * t; y < floorY; y += t) drawTile(g, floor, x, y, t);
     }
-    if (k.def.place === "park") { drawTile(g, 232, 40, floorY - big * 2.4, t * 2); drawTile(g, 259, 40, floorY - big * 2.4 + 2 * t, t * 2); }
+    if (k.def.place === "park" || k.def.place === "lekeplass") { drawTile(g, 232, 40, floorY - big * 2.4, t * 2); drawTile(g, 259, 40, floorY - big * 2.4 + 2 * t, t * 2); }
 
     // the kid, big, with the thing they love
     const kx = W * 0.66, ky = stripTop - cardH * 0.3;
@@ -1423,6 +1661,7 @@ export class Game {
     const logLines = pr.log.filter(Boolean).flatMap((l, i) => wrap(g, l, logW - 28, 15).map((s) => ({ s, i })));
     box(g, 12, 56, logW, 20 + logLines.length * 21);
     logLines.forEach((l, j) => text(g, l.s, 26, 80 + j * 21, 15, l.i === 0 ? UI.text : UI.gold));
+    this.renderTutorial(12, 56 + 20 + logLines.length * 21 + 10);
 
     // the adult: a countdown, top right
     const gw = Math.min(300, W * 0.34), gx = W - gw - 12;
@@ -1492,6 +1731,7 @@ export class Game {
     let dmg = o.dmg + (o.kind === "erte" && pr.propGone ? 1 : 0);
     if (d.weak && pr.knowsWeak) dmg += 1;
     if (d.tough && pr.knowsTough) dmg = Math.max(0, dmg - 1);
+    if (d.seen) dmg = Math.max(0, dmg - 1);
     return dmg;
   }
 
@@ -1524,12 +1764,13 @@ export class Game {
     const kindColor = { ta: "#1d4ed8", erte: "#7e22ce", lure: "#15803d" }[o.kind];
     g.fillStyle = kindColor; g.beginPath(); g.roundRect(x + 8, y + h - 27, 44, 18, 3); g.fill();
     text(g, KIND_NAMES[o.kind], x + 30, y + h - 14, 12, "#fff", "center", true);
-    const noiseColor = ["#57534e", "#b45309", "#b91c1c"][o.noise];
+    const noise = this.noise(o);
+    const noiseColor = ["#57534e", "#b45309", "#b91c1c"][noise];
     for (let i = 0; i < 3; i++) {
-      g.fillStyle = i < o.noise ? noiseColor : "#d6cbb0";
+      g.fillStyle = i < noise ? noiseColor : "#d6cbb0";
       g.fillRect(x + w - 40 + i * 9, y + h - 14 - i * 4, 6, 6 + i * 4);
     }
-    text(g, NOISE_NAMES[o.noise], x + w - 10, y + h - 30, 10, noiseColor, "right", true);
+    text(g, NOISE_NAMES[noise], x + w - 10, y + h - 30, 10, noiseColor, "right", true);
   }
 
   private renderIntro(): void {
@@ -1585,6 +1826,12 @@ function introLine(prop: KidDef["prop"]): string {
     case "is": return "spiser is. Den har tre kuler.";
     case "ballong": return "har en rød ballong. Den er helt ny.";
     case "fotball": return "trikser med fotballen sin.";
+    case "sandslott": return "bygger et sandslott med fire tårn.";
+    case "bobler": return "blåser såpebobler og ønsker seg noe for hver av dem.";
+    case "bamse": return "holder bamsen sin i hånda.";
+    case "spill": return "spiller på et lite spill. Han har ikke blunket på ti minutter.";
+    case "badering": return "har en oppblåsbar svane rundt magen.";
+    case "badeball": return "kaster en badeball opp i lufta.";
   }
 }
 
@@ -1606,6 +1853,26 @@ function drawProp(g: CanvasRenderingContext2D, prop: KidDef["prop"], x: number, 
   } else if (prop === "kort") {
     g.fillStyle = "#facc15"; g.fillRect(x - 2 * px, y - 4 * px, 4 * px, 6 * px);
     g.fillStyle = "#ef4444"; g.fillRect(x - px, y - 3 * px, 2 * px, 2 * px);
+  } else if (prop === "sandslott") {
+    g.fillStyle = "#fbbf24"; g.fillRect(x - 3 * px, y - px, 7 * px, 3 * px); g.fillRect(x - 3 * px, y - 3 * px, 2 * px, 2 * px); g.fillRect(x + 2 * px, y - 3 * px, 2 * px, 2 * px);
+    g.fillStyle = "#ef4444"; g.fillRect(x + 2 * px, y - 5 * px, px, 2 * px);
+  } else if (prop === "bobler") {
+    g.strokeStyle = "#bfdbfe"; g.lineWidth = Math.max(1, px / 2);
+    for (const [bx, by, r] of [[1, -8, 2], [4, -11, 1.5], [-1, -12, 1.2]]) { g.beginPath(); g.arc(x + bx * px, y + by * px, r * px, 0, Math.PI * 2); g.stroke(); }
+    g.fillStyle = "#4ade80"; g.fillRect(x, y - 4 * px, px, 5 * px);
+  } else if (prop === "bamse") {
+    g.fillStyle = "#92400e"; g.fillRect(x - 2 * px, y - 3 * px, 4 * px, 5 * px); g.fillRect(x - 2 * px, y - 5 * px, px, px); g.fillRect(x + px, y - 5 * px, px, px);
+    g.fillStyle = "#d97706"; g.fillRect(x - px, y - px, 2 * px, 2 * px);
+  } else if (prop === "spill") {
+    g.fillStyle = "#6b7280"; g.fillRect(x - 3 * px, y - 2 * px, 6 * px, 4 * px);
+    g.fillStyle = "#4ade80"; g.fillRect(x - 2 * px, y - px, 3 * px, 2 * px);
+  } else if (prop === "badering") {
+    g.fillStyle = "#f9fafb"; g.fillRect(x - 9 * px, y, 11 * px, 3 * px); g.fillRect(x + px, y - 4 * px, px, 4 * px);
+    g.fillStyle = "#f97316"; g.fillRect(x + 2 * px, y - 4 * px, px, px);
+  } else if (prop === "badeball") {
+    g.fillStyle = "#f9fafb"; g.beginPath(); g.arc(x, y - px, 3.5 * px, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#ef4444"; g.fillRect(x - 3 * px, y - 2 * px, 6 * px, px);
+    g.fillStyle = "#3b82f6"; g.fillRect(x - px, y - 4 * px, px, 6 * px);
   } else if (prop === "fotball") {
     g.fillStyle = "#f9fafb"; g.beginPath(); g.arc(x, y + 2 * px, 3 * px, 0, Math.PI * 2); g.fill();
     g.fillStyle = "#111"; g.fillRect(x - px / 2, y + 1.5 * px, px, px);
@@ -1616,10 +1883,7 @@ function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
 }
 
-function newKevin() {
-  const p: Person = { name: "Kevin", sprite: SPRITES.boy, x: 40.5, y: 30.2, dir: "down", moving: false, anim: 0 };
-  return {
-    hired: false, morale: 0, warned: false, p,
-    target: null as Kid | null, path: [] as { x: number; y: number }[], t: 0, rest: 0, seenToast: -99,
-  };
+function newHelper(def: HelperDef): Helper {
+  const p: Person = { name: def.name, sprite: def.sprite, x: def.x, y: def.y, dir: "down", moving: false, anim: 0 };
+  return { def, hired: false, morale: 0, warned: false, p, target: null, path: [], t: 0, rest: 0, seenToast: -99 };
 }

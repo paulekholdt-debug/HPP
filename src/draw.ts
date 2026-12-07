@@ -1,5 +1,5 @@
 // Drawing helpers: tiles from the atlas, people, small pixel icons, text boxes.
-import { ATLAS_COLS, BARS, BOARD, CHALK, DESK, GYM_FLOOR, LOCKER, WALL_BARS, FENCE_C, FENCE_H, FENCE_V, MATTRESS, PC, PHONE, WALL, readWall, type WallPart, type WallStyle } from "./map";
+import { ATLAS_COLS, BARS, BUS_STOP, POOL_FLOOR, SLIDE, SWING, BOARD, CHALK, DESK, GYM_FLOOR, LOCKER, WALL_BARS, FENCE_C, FENCE_H, FENCE_V, MATTRESS, PC, PHONE, WALL, readWall, type WallPart, type WallStyle } from "./map";
 
 export const TILE = 16;
 
@@ -68,6 +68,23 @@ export function drawTile(g: CanvasRenderingContext2D, id: number, x: number, y: 
     g.fillStyle = "#374151"; g.fillRect(x, y + p, size, 2 * p); g.fillRect(x, y + 12 * p, size, 2 * p);
     g.fillStyle = "#4b5563"; for (let k = 1; k < 16; k += 4) g.fillRect(x + k * p, y, 2 * p, size);
     g.fillStyle = "#9ca3af"; for (let k = 1; k < 16; k += 4) g.fillRect(x + k * p, y, p / 2 + 0.5, size);
+  } else if (id === BUS_STOP) {
+    g.fillStyle = "#6b7280"; g.fillRect(x + 7 * p, y + 4 * p, 2 * p, 12 * p);
+    g.fillStyle = "#facc15"; g.fillRect(x + 3 * p, y, 10 * p, 6 * p);
+    g.fillStyle = "#1f2937"; g.fillRect(x + 4 * p, y + p, 8 * p, 4 * p);
+    g.fillStyle = "#facc15"; g.fillRect(x + 5 * p, y + 2 * p, 2 * p, 2 * p); g.fillRect(x + 9 * p, y + 2 * p, 2 * p, 2 * p);
+  } else if (id === SLIDE) {
+    g.fillStyle = "#6b7280"; g.fillRect(x + 2 * p, y + 2 * p, p, 14 * p); g.fillRect(x + 13 * p, y + 2 * p, p, 14 * p);
+    g.fillStyle = "#ef4444"; g.fillRect(x + 4 * p, y, 8 * p, 16 * p);
+    g.fillStyle = "#fca5a5"; g.fillRect(x + 5 * p, y, 2 * p, 16 * p);
+  } else if (id === SWING) {
+    g.fillStyle = "#4b5563"; g.fillRect(x, y + p, size, 2 * p);
+    g.fillStyle = "#9ca3af"; g.fillRect(x + 4 * p, y + 3 * p, p / 2 + 0.5, 9 * p); g.fillRect(x + 11 * p, y + 3 * p, p / 2 + 0.5, 9 * p);
+    g.fillStyle = "#b45309"; g.fillRect(x + 3 * p, y + 12 * p, 10 * p, 2 * p);
+  } else if (id === POOL_FLOOR) {
+    g.fillStyle = "#e0f2fe"; g.fillRect(x, y, size, size);
+    g.fillStyle = "#bae6fd"; g.fillRect(x, y, size, p / 2 + 0.5); g.fillRect(x, y + 8 * p, size, p / 2 + 0.5);
+    g.fillRect(x, y, p / 2 + 0.5, size); g.fillRect(x + 8 * p, y, p / 2 + 0.5, size);
   } else if (id === CHALK) {
     ["#f87171", "#fbbf24", "#4ade80", "#60a5fa"].forEach((c, i) => {
       g.fillStyle = c; g.fillRect(x - 4 * p, y + (5 + i * 2) * p, 24 * p, 2 * p);

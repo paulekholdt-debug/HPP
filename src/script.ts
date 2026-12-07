@@ -50,7 +50,7 @@ export const SCRIPT: Step[] = [
 
 /** The ending, part 1: up to the offer. The game then asks what Erling answers. */
 export const ENDING: Step[] = [
-  { kind: "card", text: "Kjelleren. Tjue sjeler senere.", seconds: 2.6 },
+  { kind: "card", text: "Kjelleren. Tretti sjeler senere.", seconds: 2.6 },
   { kind: "line", place: C, who: "erling", audio: "e01", text: "Mørkets fyrste! Det er meg igjen. Erling. Fra kjelleren." },
   { kind: "event", place: C, name: "summon", seconds: 2.8 },
   { kind: "line", place: C, who: "djevel", audio: "e02", text: "Jeg vet hvem du er, Erling. Du henger på oppslagstavla i helvete. Månedens medarbeider." },

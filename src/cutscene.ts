@@ -3,6 +3,7 @@
 import { SPRITES } from "./content";
 import { TILE, drawPerson, drawTile, text, wrap, type Dir } from "./draw";
 import { Track, sfx } from "./sfx";
+import { settings } from "./settings";
 import { DEVIL, DEVIL_COLORS, SPEAKERS, type Place, type Speaker, type Step } from "./script";
 
 export class Cutscene {
@@ -68,6 +69,7 @@ export class Cutscene {
       this.failed = false;
       a.currentTime = 0;
       a.muted = this.muted;
+      a.volume = settings.voice;
       a.onended = () => (this.ended = true);
       a.play().catch(() => (this.failed = true));
       this.playing = a;

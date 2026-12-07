@@ -13,6 +13,17 @@ describe("the save", () => {
     expect(check(JSON.parse(JSON.stringify(good)))).toEqual(good);
   });
 
+  it("reads the helpers, what the kids remember and the tutorial, and an older save without them", () => {
+    const more: SaveData = {
+      ...good, where: "senter", tut: 3,
+      helpers: { Kevin: { hired: true, morale: 90 }, Vanessa: { hired: false, morale: 0 } },
+      kids: { Emma: { wary: 2, seen: ["Stjel krittet"] } },
+    };
+    expect(check(JSON.parse(JSON.stringify(more)))).toEqual(more);
+    expect(check({ ...more, kids: { Emma: { wary: "mye", seen: [] } } })).toBeNull();
+    expect(check({ ...more, helpers: { Kevin: { hired: "ja", morale: 1 } } })).toBeNull();
+  });
+
   it("throws away a broken or old save", () => {
     expect(check(null)).toBeNull();
     expect(check({ ...good, where: "mars" })).toBeNull();
