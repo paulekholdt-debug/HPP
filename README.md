@@ -13,7 +13,8 @@ med djevelen: han lever for alltid, så lenge han gjør barn miserable. Gå rund
   svir ekstra. Bråkete kort får den voksne som passer på til å følge med: blir måleren full, er du tatt. **V** venter
   til de ser bort, men da kommer ungen seg litt.
 - Hold deg unna den gule synskjeglen til de voksne: blir du sett, stiger mistanken fort, og full mistanke betyr
-  politiet. På skolen ser de lenger, mistanken stiger enda fortere, og blir du sett i over ett sekund, kaster de deg
+  politiet. Da havner du på glattcelle på politistasjonen og velger i avhøret: tilstå (halvparten
+  av kontantene og 60 dager), lyve (50 % sjanse) eller ringe advokat (40 kr fra Nettbanken). På skolen ser de lenger, mistanken stiger enda fortere, og blir du sett i over ett sekund, kaster de deg
   ut (døra er stengt i 30 sekunder).
 - Telefonen på kontoret ringer til du svarer når djevelen har et nytt oppdrag.
 - Hver unge som griner gir kroner, en sjel og 45 dager mer livstid. Går livstiden til 0, kommer djevelen.

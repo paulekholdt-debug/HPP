@@ -9,7 +9,8 @@ Dark humour, but the kids are never hurt or abused: their misery comes from loss
 - `src/content.ts`: what is in the game (kids, adults, pranks, futures, the devil's jobs, wares, mails, ad campaigns).
   New content goes here. A kid or adult with `area: "school"` is inside the school; others are on the street.
 - `src/state.ts`: the numbers (kroner, souls, days to live, suspicion) and the rules that change them. Tested.
-- `src/map.ts`: the street, the office and the school (`buildSchool`), built from tiles of `public/assets/urban.png` (Kenney, CC0).
+- `src/map.ts`: the street, the office, the school (`buildSchool`) and the police station (`buildPolice`: caught =
+  the cell and the interview, `getCaught()` in `src/game.ts`), built from tiles of `public/assets/urban.png` (Kenney, CC0).
   The sheet has no plain house walls, so walls, windows and doors (`wallTile`) and the park fence are drawn by hand in
   `src/draw.ts`. Roofs use the sheet's edge and ridge tiles; a tree is two tiles (crown in `over`, foot in `obj`).
 - `src/game.ts`: the loop, the scenes (intro, world, prank scene, game over), dialogs. `src/draw.ts`: drawing.

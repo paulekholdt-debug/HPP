@@ -12,7 +12,7 @@ import { Music } from "./music";
 import { drawIcon } from "./icons";
 import { Pc } from "./pc";
 import { sfx } from "./sfx";
-import { BOARD, CHALK, GYM_FLOOR, LOCKER, WALL_BARS, buildOffice, buildSchool, buildStreet, findPath, isSolid, type Spot, type TileMap } from "./map";
+import { BARS, BOARD, CHALK, GYM_FLOOR, LOCKER, WALL_BARS, CELL_DOOR, buildOffice, buildPolice, buildSchool, buildStreet, findPath, isSolid, type Spot, type TileMap } from "./map";
 import { ENDING, ENDING_JOB, ENDING_NO, SCRIPT, type Step } from "./script";
 import { load, save, wipe, type SaveData, type Where } from "./save";
 import {
@@ -61,6 +61,8 @@ interface Dialog {
   choices: Choice[];
   sel: number;
   style?: "devil" | "future";
+  /** Esc does not close it: a choice must be made. */
+  forced?: boolean;
 }
 
 interface PrankState {
@@ -134,7 +136,9 @@ export class Game {
   private kevin = newKevin();
   private lastStage = 1;
 
-  private maps: Record<Where, { map: TileMap; spots: Spot[] }> = { street: buildStreet(), office: buildOffice(), school: buildSchool() };
+  private maps: Record<Where, { map: TileMap; spots: Spot[] }> = {
+    street: buildStreet(), office: buildOffice(), school: buildSchool(), police: buildPolice(),
+  };
   private where: Where = "office";
   /** Used-up wares in stock, by name. */
   private stock: Record<string, number> = {};
@@ -255,6 +259,10 @@ export class Game {
     this.lastStage = d.lastStage;
     this.where = d.where;
     Object.assign(this.player, { x: d.x, y: d.y, dir: "down", moving: false });
+    if (this.where === "police") {
+      this.where = "street";
+      Object.assign(this.player, { x: 30.5, y: 31.7 });
+    }
     if (isSolid(this.map(), d.x, d.y)) {
       this.where = "office";
       Object.assign(this.player, { x: 7.5, y: 5.6 });
@@ -483,7 +491,7 @@ export class Game {
     if (this.keys.has("arrowdown") || this.keys.has("s")) dy += 1;
     this.move(p, dx, dy, SPEED, dt);
 
-    if (this.where !== "office") {
+    if (this.watched()) {
       for (const k of this.kidsHere()) this.updateKid(k, dt);
       for (const a of this.adultsHere()) this.updateAdult(a, dt);
       const watcher = this.adultsHere().find((a) => a.sees);
@@ -513,6 +521,11 @@ export class Game {
 
   private map(): TileMap {
     return this.maps[this.where].map;
+  }
+
+  /** Places where adults watch you (the street and the school). */
+  private watched(): boolean {
+    return this.where === "street" || this.where === "school";
   }
 
   private kidsHere(): Kid[] {
@@ -594,7 +607,7 @@ export class Game {
   private nearest(): { kind: "kid"; kid: Kid; d: number } | { kind: "spot"; spot: Spot; d: number } | null {
     const p = this.player;
     let best: { kind: "kid"; kid: Kid; d: number } | { kind: "spot"; spot: Spot; d: number } | null = null;
-    if (this.where !== "office") {
+    if (this.watched()) {
       for (const k of this.kidsHere()) {
         const d = Math.hypot(k.x - p.x, k.y - p.y);
         if (d < 1.5 && (!best || d < best.d)) best = { kind: "kid", kid: k, d };
@@ -619,16 +632,65 @@ export class Game {
     this.openDialog("Kastet ut", [`${by}: «Hva gjør du her inne? Ut!»`, "+15 mistanke. Skoledøra er stengt for deg i 30 sekunder."]);
   }
 
+  /** Full suspicion: the police take you to the station. You wake up in the cell; the interview decides the price. */
   private getCaught(): void {
-    this.stats = caught(this.stats);
     this.timesCaught++;
     sfx("caught", 0.8);
-    this.where = "office";
-    Object.assign(this.player, { x: 7.5, y: 7.6, dir: "up" });
-    this.openDialog("Politiet tok deg", [
-      "Mistanken ble for stor. Noen ringte politiet.",
-      "Etter tre timers avhør slapp du ut. Men du mistet halvparten av pengene og 60 dager livstid.",
+    this.where = "police";
+    this.seenFor = 0;
+    this.setCell(true);
+    Object.assign(this.player, { x: 2.5, y: 3.2, dir: "right", moving: false });
+    const lawyer = 40;
+    const lie = () => {
+      if (Math.random() < 0.5) {
+        this.stats = { ...this.stats, dager: Math.max(0, this.stats.dager - 30), mistanke: 50 };
+        this.release(["Betjenten: «En hyggelig onkel? ... Greit. Men vi følger med på deg.»", "-30 dager livstid. Mistanken er fortsatt 50."]);
+      } else {
+        this.stats = { ...this.stats, kroner: 0, dager: Math.max(0, this.stats.dager - 90), mistanke: 40 };
+        this.release(["Betjenten: «Du har is på buksa og krittstøv på hendene. Prøv igjen.»", "Du mistet alle kontantene og 90 dager livstid."]);
+      }
+    };
+    this.openDialog("Avhør", [
+      "Mistanken ble for stor. Noen ringte politiet, og nå sitter du på glattcelle.",
+      "Betjenten: «Hva har du å si til ditt forsvar?»",
+    ], [
+      {
+        label: "Tilstå alt (halvparten av kontantene og 60 dager)",
+        act: () => {
+          this.stats = caught(this.stats);
+          this.release(["Betjenten: «Takk for ærligheten. Det koster deg likevel.»", "Du mistet halvparten av kontantene og 60 dager livstid."]);
+        },
+      },
+      { label: "Lyv: «Jeg er bare en hyggelig onkel» (50 % sjanse)", act: lie },
+      {
+        label: `Ring advokat: ${lawyer} kr fra Nettbanken`,
+        disabled: this.bank < lawyer,
+        act: () => {
+          this.bank -= lawyer;
+          this.stats = { ...this.stats, dager: Math.max(0, this.stats.dager - 20), mistanke: 20 };
+          this.release(["Advokaten snakker i tjue minutter. Ingen forstår noe. Du er fri.", `-${lawyer} kr fra banken, -20 dager livstid.`]);
+        },
+      },
     ]);
+    this.dialog!.forced = true;
+  }
+
+  /** After the interview: the cell door opens. */
+  private release(lines: string[]): void {
+    this.setCell(false);
+    this.openDialog("Du er fri", [...lines, "", "Celledøra er åpen. Gå ut døra nederst."]);
+    this.store();
+  }
+
+  private cellLocked(): boolean {
+    const m = this.maps.police.map;
+    return m.solid[CELL_DOOR.y * m.w + CELL_DOOR.x];
+  }
+
+  private setCell(locked: boolean): void {
+    const m = this.maps.police.map, i = CELL_DOOR.y * m.w + CELL_DOOR.x;
+    m.obj[i] = locked ? BARS : -1;
+    m.solid[i] = locked;
   }
 
   private gameOver(): void {
@@ -708,7 +770,7 @@ export class Game {
     };
     if (this.hit("arrowdown", "s")) step(1);
     if (this.hit("arrowup", "w")) step(-1);
-    if (this.hit("escape")) { this.dialog = null; return; }
+    if (this.hit("escape") && !d.forced) { this.dialog = null; return; }
     if (this.confirm()) this.choose(d, d.sel);
   }
 
@@ -739,6 +801,14 @@ export class Game {
           this.where = "school";
           Object.assign(this.player, { x: 1.6, y: 2.8, dir: "right" });
         }
+        break;
+      case "police":
+        this.openDialog("Politistasjonen", ["Betjenten bak disken ser opp. «Skal du tilstå noe?»", "Du går fort videre."]);
+        break;
+      case "leavePolice":
+        if (this.cellLocked()) break;
+        this.where = "street";
+        Object.assign(this.player, { x: 30.5, y: 31.7, dir: "down" });
         break;
       case "leaveSchool":
         this.where = "street";
@@ -1093,7 +1163,7 @@ export class Game {
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) drawTile(g, m.obj[y * m.w + x], sx(x), sy(y), ts);
 
     const people: { y: number; draw: () => void }[] = [];
-    if (this.where !== "office") {
+    if (this.watched()) {
       const emma = this.kidsHere().find((k) => k.def.prop === "kritt");
       if (emma) drawTile(g, CHALK, sx(emma.def.x - 0.5), sy(emma.def.y - 0.2), ts);
       for (const a of this.adultsHere()) this.drawCone(a, sx, sy, ts);
@@ -1108,8 +1178,21 @@ export class Game {
     people.sort((a, b) => a.y - b.y).forEach((o) => o.draw());
 
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) drawTile(g, m.over[y * m.w + x], sx(x), sy(y), ts);
+    if (this.where === "street") {
+      // the sign on the police station
+      const w = ts * 2.4, h = ts * 0.55, x = sx(31) - w / 2, y = sy(29.55);
+      g.fillStyle = "#1e3a8a"; g.fillRect(x, y, w, h);
+      g.strokeStyle = "#f9fafb"; g.lineWidth = 2; g.strokeRect(x + 1, y + 1, w - 2, h - 2);
+      text(g, "POLITI", sx(31), y + h * 0.75, Math.round(h * 0.6), "#f9fafb", "center", true);
+    }
 
-    if (this.where !== "office") {
+    if (this.where === "police") {
+      // the officer behind the counter
+      drawPerson(g, SPRITES.bald, "down", 0, sx(9.5), sy(2.9), ts);
+      g.fillStyle = "#1e3a8a"; g.fillRect(sx(9.5) - 5 * (ts / TILE), sy(2.9) - ts + ts / TILE, 10 * (ts / TILE), 3 * (ts / TILE));
+      text(g, "Betjenten", sx(9.5), sy(2.9) - ts - 6, 12, "#93c5fd", "center", true);
+      text(g, "POLITI", sx(9.9), sy(0.75), 14, "#93c5fd", "center", true);
+    } else if (this.where !== "office") {
       for (const k of this.kidsHere()) {
         drawMood(g, k.mood, sx(k.x), sy(k.y) - ts * 1.05, Math.max(2, S - 0.5));
         text(g, k.name, sx(k.x), sy(k.y) + 14, 12, "#fff", "center", true);

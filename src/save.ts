@@ -4,7 +4,7 @@ import type { Stats } from "./state";
 
 const KEY = "pakten-lagring-1";
 
-export type Where = "street" | "office" | "school";
+export type Where = "street" | "office" | "school" | "police";
 
 export interface SaveData {
   stats: Stats;
@@ -66,6 +66,6 @@ export function check(o: unknown): SaveData | null {
     ["missionIdx", "missionCount", "lastStage", "x", "y", "bank", "timesCaught", "bought"].every((f) => num(d[f])) &&
     typeof d.missionActive === "boolean" && typeof d.hired === "boolean" &&
     !!k && typeof k.hired === "boolean" && num(k.morale) &&
-    (d.where === "street" || d.where === "office" || d.where === "school");
+    (d.where === "street" || d.where === "office" || d.where === "school" || d.where === "police");
   return ok ? (d as unknown as SaveData) : null;
 }
