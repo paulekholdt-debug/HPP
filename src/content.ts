@@ -114,4 +114,4 @@ export const MISSIONS: Mission[] = [
   { need: 8, days: 240, kr: 80, text: "Åtte. Gjør meg stolt, Erling." },
 ];
 
-export const HELP = "Piltaster/WASD: gå   E: gjør noe   Esc: lukk";
+export const HELP = "Piltaster/WASD: gå   E: gjør noe   Esc: lukk   M: musikk av/på";

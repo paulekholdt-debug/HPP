@@ -7,3 +7,6 @@ dist/
 *.log
 coverage/
 .vite/
+
+# Music we may not share (copyright): only on your own computer, never in git
+public/audio/lokal/

@@ -7,6 +7,7 @@ import {
   MOOD_COLORS, TILE, box, coin, drawMood, drawPerson, drawTile, eye, ghost, hourglass, text, walkFrame, wrap, type Dir,
 } from "./draw";
 import { Cutscene } from "./cutscene";
+import { Music } from "./music";
 import { CHALK, buildOffice, buildStreet, isSolid, type Spot, type TileMap } from "./map";
 import {
   DAYS_PER_SOUL, GLAD, MOODS, START, STAGES, addSoul, addSuspicion, caught, formatLifetime, kidCried, lowerMood, passTime, stage,
@@ -96,6 +97,7 @@ export class Game {
 
   private scene: Scene = "intro";
   private cutscene: Cutscene | null = null;
+  private music = new Music(import.meta.env.BASE_URL);
   private stats: Stats = { ...START };
   private items = new Set<Item>();
   private missionIdx = 0;
@@ -216,6 +218,8 @@ export class Game {
     this.time += dt;
     this.toasts.forEach((t) => (t.t -= dt));
     this.toasts = this.toasts.filter((t) => t.t > 0);
+    this.music.want(this.scene === "world" || this.scene === "prank");
+    if (this.scene !== "cutscene" && this.hit("m")) this.music.toggle();
 
     if (this.scene === "intro") {
       if (this.confirm()) {
