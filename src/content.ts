@@ -112,11 +112,4 @@ export const MISSIONS: Mission[] = [
   { need: 8, days: 240, kr: 80, text: "Åtte. Gjør meg stolt, Erling." },
 ];
 
-export const INTRO = [
-  "Erling er en helt vanlig fyr. Han har bare én ting som ikke er helt vanlig: en avtale med djevelen.",
-  "Han får leve for alltid. Så lenge han gjør barn miserable.",
-  "Djevelen forklarer: «Én sjel nå? Sløsing. Et ødelagt barn i dag blir en råtten voksen om 30 år. Det kalles renters rente.»",
-  "Hver unge du får til å grine gir deg mer livstid. Men klokka går. Og folk ser deg.",
-];
-
 export const HELP = "Piltaster/WASD: gå   E: gjør noe   Esc: lukk";

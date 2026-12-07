@@ -1,18 +1,19 @@
 // The game: the loop, the scenes (intro, the world, the prank scene, game over), the dialogs.
 import {
-  ADULTS, HELP, INTRO, KIDS, MISSIONS, PRANKS, SPRITES, STEAL_CANDY,
+  ADULTS, HELP, KIDS, MISSIONS, PRANKS, SPRITES, STEAL_CANDY,
   type AdultDef, type Item, type KidDef, type PrankDef,
 } from "./content";
 import {
   MOOD_COLORS, TILE, box, coin, drawMood, drawPerson, drawTile, eye, ghost, hourglass, text, wrap, type Dir,
 } from "./draw";
+import { Cutscene } from "./cutscene";
 import { CHALK, buildOffice, buildStreet, isSolid, type Spot, type TileMap } from "./map";
 import {
   GLAD, MOODS, START, STAGES, addSoul, addSuspicion, caught, formatLifetime, kidCried, lowerMood, passTime, stage,
   type Stats,
 } from "./state";
 
-type Scene = "intro" | "world" | "prank" | "gameover";
+type Scene = "intro" | "cutscene" | "world" | "prank" | "gameover";
 
 interface Person {
   name: string;
@@ -91,6 +92,7 @@ export class Game {
   private hits: Hit[] = [];
 
   private scene: Scene = "intro";
+  private cutscene: Cutscene | null = null;
   private stats: Stats = { ...START };
   private items = new Set<Item>();
   private missionIdx = 0;
@@ -214,6 +216,16 @@ export class Game {
 
     if (this.scene === "intro") {
       if (this.confirm()) {
+        // Enter is the click the browser needs before it plays sound.
+        this.cutscene = new Cutscene(import.meta.env.BASE_URL);
+        this.scene = "cutscene";
+      }
+      return;
+    }
+    if (this.scene === "cutscene") {
+      this.cutscene!.update(dt, this.pressed);
+      if (this.cutscene!.done) {
+        this.cutscene = null;
         this.scene = "world";
         this.toast("Telefonen ringer. Gå bort til den røde telefonen og trykk E.");
       }
@@ -630,6 +642,11 @@ export class Game {
     this.hits = [];
     g.clearRect(0, 0, this.w, this.h);
     if (this.scene === "intro") return this.renderIntro();
+    if (this.scene === "cutscene") {
+      this.cutscene!.render(g, this.w, this.h);
+      this.hits.push({ x: 0, y: 0, w: this.w, h: this.h, fn: () => { this.pressed.add("enter"); } });
+      return;
+    }
     if (this.scene === "gameover") return this.renderGameOver();
     if (this.scene === "prank") this.renderPrank();
     else this.renderWorld();
@@ -874,16 +891,17 @@ export class Game {
     const grad = g.createLinearGradient(0, 0, 0, H);
     grad.addColorStop(0, "#1c0606"); grad.addColorStop(1, "#4a0d0d");
     g.fillStyle = grad; g.fillRect(0, 0, W, H);
-    const cw = Math.min(640, W - 48), x = (W - cw) / 2;
+    const cw = Math.min(640, W - 48);
     let y = Math.max(70, H / 2 - 230);
     text(g, "PAKTEN", W / 2, y, 64, "#ef4444", "center", true);
     y += 30;
     text(g, "(arbeidstittel)", W / 2, y, 14, "#fca5a5", "center");
     y += 44;
-    for (const para of INTRO) {
-      for (const l of wrap(g, para, cw, 18)) { text(g, l, x, y, 18, "#fde68a"); y += 26; }
-      y += 10;
+    for (const l of wrap(g, "Erling har tolv måneder igjen å leve. Han har tenkt å gjøre noe med det.", cw, 18)) {
+      text(g, l, W / 2, y, 18, "#fde68a", "center"); y += 26;
     }
+    y += 6;
+    text(g, "Skru på lyden.", W / 2, y, 16, "#fca5a5", "center"); y += 20;
     drawPerson(g, SPRITES.erling, "down", 0, W / 2, y + 70, 64);
     if (Math.floor(this.time * 2) % 2 === 0) text(g, "Trykk Enter for å begynne", W / 2, y + 120, 20, "#fff", "center", true);
     this.hits.push({ x: 0, y: 0, w: W, h: H, fn: () => { this.pressed.add("enter"); } });
