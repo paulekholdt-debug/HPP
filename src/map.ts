@@ -300,6 +300,32 @@ export function buildSchool(): { map: TileMap; spots: Spot[] } {
   return { map: m, spots };
 }
 
+/**
+ * The shortest walk on the tile grid (four directions) from one point to the nearest free tile next to the goal, as tile
+ * centres. Empty when there is no way. For people the game moves on their own (Kevin).
+ */
+export function findPath(m: TileMap, from: { x: number; y: number }, to: { x: number; y: number }): { x: number; y: number }[] {
+  const free = (x: number, y: number) => inside(m, x, y) && !m.solid[y * m.w + x] && m.ground[y * m.w + x] !== WALL;
+  const sx = Math.floor(from.x), sy = Math.floor(from.y), gx = Math.floor(to.x), gy = Math.floor(to.y);
+  const prev = new Int32Array(m.w * m.h).fill(-1);
+  const start = sy * m.w + sx;
+  prev[start] = start;
+  const queue = [start];
+  let end = -1;
+  for (let qi = 0; qi < queue.length; qi++) {
+    const c = queue[qi], cx = c % m.w, cy = (c - cx) / m.w;
+    if (Math.abs(cx - gx) + Math.abs(cy - gy) <= 1) { end = c; break; }
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = cx + dx, ny = cy + dy, n = ny * m.w + nx;
+      if (free(nx, ny) && prev[n] === -1) { prev[n] = c; queue.push(n); }
+    }
+  }
+  if (end === -1) return [];
+  const path: { x: number; y: number }[] = [];
+  for (let c = end; c !== start; c = prev[c]) path.unshift({ x: (c % m.w) + 0.5, y: Math.floor(c / m.w) + 0.7 });
+  return path;
+}
+
 export function isSolid(m: TileMap, x: number, y: number): boolean {
   const tx = Math.floor(x), ty = Math.floor(y);
   if (!inside(m, tx, ty)) return true;

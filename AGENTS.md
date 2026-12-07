@@ -22,7 +22,9 @@ Dark humour, but the kids are never hurt or abused: their misery comes from loss
 - `src/sfx.ts`: sound effects (`sfx("pop")`, files in `public/audio/sfx/`) and the cutscene music (`Track`, files in
   `public/audio/musikk/`). A new sound is one name in `SFX` plus its mp3 (`npm test` checks); a prank's sound is `sound` in `PRANKS`.
 - The prank scene is a card game: each prank in `PRANKS` is a card with a hand-drawn `icon` (`src/icons.ts`, 12 x 12
-  pixels). Panels use `box()` and the colours in `UI`, text uses `FONT` (Pixelify Sans), all in `src/draw.ts`.
+  pixels), a `kind` (ta, erte, lure) and a `noise` (0-2). Each kid has `weak`, `tough` and a `hint`. The damage rules
+  are `damage()` in `src/game.ts`; the adult's attention is `NOISE_ALERT` (more in the school).
+- Kevin walks the street on his own (`updateKevin`, ways from `findPath` in `src/map.ts`). Panels use `box()` and the colours in `UI`, text uses `FONT` (Pixelify Sans), all in `src/draw.ts`.
 - `src/pc.ts`: the PC in the office. A desktop of programs (`APPS`): Rema 666 (the shop: a new ware is one entry in
   `WARES` with an icon in `src/icons.ts`; a ware with a `card` is used up), E-post (`MAILS`, with bonus jobs) and
   Nettbank.

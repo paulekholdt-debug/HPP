@@ -19,8 +19,17 @@ export type Prop = "kritt" | "is" | "ballong" | "fotball" | "matpakke" | "lekser
 export type Area = "street" | "school";
 export type Item = "nal";
 
+/** What a prank does: takes something, teases, or tricks. Each kid is weak for one kind and shrugs off another. */
+export type PrankKind = "ta" | "erte" | "lure";
+export const KIND_NAMES: Record<PrankKind, string> = { ta: "Ta", erte: "Erte", lure: "Lure" };
+/** How loud a prank is: 0 quiet, 1 some noise, 2 loud. Noise makes the watching adult look. */
+export type Noise = 0 | 1 | 2;
+export const NOISE_NAMES = ["Stille", "Litt bråk", "Høyt"];
+
 export interface PrankDef {
   label: string;
+  kind: PrankKind;
+  noise: Noise;
   /** How many steps the mood goes down. */
   dmg: number;
   text: string;
@@ -37,43 +46,43 @@ export interface PrankDef {
 
 export const PRANKS: Record<Prop, PrankDef[]> = {
   kritt: [
-    { label: "Bøtte med vann", icon: "vann", sound: "splash", takesProp: true, dmg: 2, text: "Regnbuen renner ned i sluket." },
-    { label: "Stjel krittet", icon: "kritt", takesProp: true, dmg: 1, kr: 1, text: "Du putter krittet i lomma. Hun ser seg rundt." },
-    { label: "«Den tegningen er stygg»", icon: "snakk", dmg: 1, text: "Hun ser på regnbuen. Så på deg. Leppa skjelver." },
+    { label: "Bøtte med vann", kind: "ta", noise: 2, icon: "vann", sound: "splash", takesProp: true, dmg: 2, text: "Regnbuen renner ned i sluket." },
+    { label: "Stjel krittet", kind: "ta", noise: 0, icon: "kritt", takesProp: true, dmg: 1, kr: 1, text: "Du putter krittet i lomma. Hun ser seg rundt." },
+    { label: "«Den tegningen er stygg»", kind: "erte", noise: 0, icon: "snakk", dmg: 1, text: "Hun ser på regnbuen. Så på deg. Leppa skjelver." },
   ],
   is: [
-    { label: "Mat måkene", icon: "maake", sound: "gulls", takesProp: true, dmg: 2, text: "Ti måker stuper ned. Isen er borte på to sekunder." },
-    { label: "Slikk på isen hans", icon: "is", dmg: 2, text: "Du tar en stor slikk. Han vil ikke ha den mer." },
-    { label: "«Isbilen er lagt ned»", icon: "snakk", dmg: 1, text: "Han ser på isen sin som om det er den siste i verden." },
+    { label: "Mat måkene", kind: "lure", noise: 2, icon: "maake", sound: "gulls", takesProp: true, dmg: 2, text: "Ti måker stuper ned. Isen er borte på to sekunder." },
+    { label: "Slikk på isen hans", kind: "ta", noise: 1, icon: "is", dmg: 2, text: "Du tar en stor slikk. Han vil ikke ha den mer." },
+    { label: "«Isbilen er lagt ned»", kind: "lure", noise: 0, icon: "snakk", dmg: 1, text: "Han ser på isen sin som om det er den siste i verden." },
   ],
   ballong: [
-    { label: "Nål på stang", icon: "nal", sound: "pop", takesProp: true, dmg: 3, needs: "nal", text: "PANG. Hun står igjen med en snor." },
-    { label: "Klipp snora", icon: "saks", takesProp: true, dmg: 2, text: "Ballongen svever opp over skoletaket." },
-    { label: "«Ballonger er for babyer»", icon: "snakk", dmg: 1, text: "Hun gjemmer ballongen bak ryggen." },
+    { label: "Nål på stang", kind: "ta", noise: 2, icon: "nal", sound: "pop", takesProp: true, dmg: 3, needs: "nal", text: "PANG. Hun står igjen med en snor." },
+    { label: "Klipp snora", kind: "ta", noise: 1, icon: "saks", takesProp: true, dmg: 2, text: "Ballongen svever opp over skoletaket." },
+    { label: "«Ballonger er for babyer»", kind: "erte", noise: 0, icon: "snakk", dmg: 1, text: "Hun gjemmer ballongen bak ryggen." },
   ],
   matpakke: [
-    { label: "Bytt pålegget med sardiner", icon: "fisk", takesProp: true, dmg: 2, text: "Hun åpner matpakka. Hele klassen sier «æsj» samtidig." },
-    { label: "Spis matpakka hennes", icon: "matpakke", takesProp: true, dmg: 2, text: "Du spiser begge skivene. Hun får en eplebåt av læreren." },
-    { label: "«Leverpostei? Igjen?»", icon: "snakk", dmg: 1, text: "Hun lukker boksen fort og ser ned i pulten." },
+    { label: "Bytt pålegget med sardiner", kind: "lure", noise: 1, icon: "fisk", takesProp: true, dmg: 2, text: "Hun åpner matpakka. Hele klassen sier «æsj» samtidig." },
+    { label: "Spis matpakka hennes", kind: "ta", noise: 1, icon: "matpakke", takesProp: true, dmg: 2, text: "Du spiser begge skivene. Hun får en eplebåt av læreren." },
+    { label: "«Leverpostei? Igjen?»", kind: "erte", noise: 1, icon: "snakk", dmg: 1, text: "Hun lukker boksen fort og ser ned i pulten." },
   ],
   lekser: [
-    { label: "Søl kakao på leksene", icon: "kopp", takesProp: true, dmg: 2, text: "Tre timer med brøk. Nå er det en brun innsjø." },
-    { label: "Rett svarene til feil", icon: "blyant", dmg: 2, text: "Han får 0 av 20. Læreren skriver «Kom og snakk med meg»." },
-    { label: "«Det var ikke lekser i dag»", icon: "snakk", dmg: 1, text: "Han har gjort lekser hele helgen. For ingenting." },
+    { label: "Søl kakao på leksene", kind: "ta", noise: 1, icon: "kopp", takesProp: true, dmg: 2, text: "Tre timer med brøk. Nå er det en brun innsjø." },
+    { label: "Rett svarene til feil", kind: "lure", noise: 0, icon: "blyant", dmg: 2, text: "Han får 0 av 20. Læreren skriver «Kom og snakk med meg»." },
+    { label: "«Det var ikke lekser i dag»", kind: "lure", noise: 0, icon: "snakk", dmg: 1, text: "Han har gjort lekser hele helgen. For ingenting." },
   ],
   kort: [
-    { label: "Bytt til deg det beste kortet", icon: "kort", takesProp: true, dmg: 2, kr: 4, text: "Hun får et gammelt busskort for det. Hun skjønner det først i morgen." },
-    { label: "Søl brus på samlingen", icon: "vann", takesProp: true, dmg: 2, text: "Alle kortene klistrer seg sammen til ett stort kort." },
-    { label: "«De kortene er ikke verdt noe»", icon: "snakk", dmg: 1, text: "Hun har spart i to år. Hun teller dem på nytt." },
+    { label: "Bytt til deg det beste kortet", kind: "lure", noise: 0, icon: "kort", takesProp: true, dmg: 2, kr: 4, text: "Hun får et gammelt busskort for det. Hun skjønner det først i morgen." },
+    { label: "Søl brus på samlingen", kind: "ta", noise: 1, icon: "vann", takesProp: true, dmg: 2, text: "Alle kortene klistrer seg sammen til ett stort kort." },
+    { label: "«De kortene er ikke verdt noe»", kind: "erte", noise: 0, icon: "snakk", dmg: 1, text: "Hun har spart i to år. Hun teller dem på nytt." },
   ],
   fotball: [
-    { label: "Punkter ballen", icon: "nal", sound: "hiss", takesProp: true, dmg: 3, needs: "nal", text: "Psssssss. Ballen blir til en pannekake." },
-    { label: "Spark ballen opp på taket", icon: "ball", takesProp: true, dmg: 2, text: "Den blir liggende i takrenna. For alltid." },
-    { label: "«Messi har lagt opp»", icon: "snakk", dmg: 1, text: "Han har aldri hørt noe verre." },
+    { label: "Punkter ballen", kind: "ta", noise: 1, icon: "nal", sound: "hiss", takesProp: true, dmg: 3, needs: "nal", text: "Psssssss. Ballen blir til en pannekake." },
+    { label: "Spark ballen opp på taket", kind: "ta", noise: 2, icon: "ball", takesProp: true, dmg: 2, text: "Den blir liggende i takrenna. For alltid." },
+    { label: "«Messi har lagt opp»", kind: "lure", noise: 0, icon: "snakk", dmg: 1, text: "Han har aldri hørt noe verre." },
   ],
 };
 
-export const STEAL_CANDY: PrankDef = { label: "Stjel godteriet", icon: "godteri", dmg: 1, kr: 3, text: "Du tar posen. Den var nesten full." };
+export const STEAL_CANDY: PrankDef = { label: "Stjel godteriet", kind: "ta", noise: 0, icon: "godteri", dmg: 1, kr: 3, text: "Du tar posen. Den var nesten full." };
 
 export interface KidDef {
   name: string;
@@ -84,6 +93,12 @@ export interface KidDef {
   prop: Prop;
   /** The adult who looks after this kid (their name), if any. */
   guardian?: string;
+  /** One line that hints at what hurts (the weak kind) when you meet the kid. */
+  hint: string;
+  /** Hurts one step more. */
+  weak: PrankKind;
+  /** Hurts one step less. */
+  tough: PrankKind;
   /** Where the prank scene happens. */
   place: "fortau" | "park" | "skolegard" | "klasserom" | "korridor" | "gymsal";
   /** The map the kid is on (default: the street). */
@@ -94,35 +109,43 @@ export interface KidDef {
 export const KIDS: KidDef[] = [
   {
     name: "Emma", age: 7, sprite: SPRITES.girl, x: 14.5, y: 14.3, prop: "kritt", guardian: "Naboen", place: "fortau",
+    hint: "Hun er veldig stolt av regnbuen sin. Den tåler ikke kritikk.", weak: "erte", tough: "lure",
     future: ["Emma, 34. Parkeringsvakt. Skriver bøter på ambulanser.", "Emma, 41. Skriver sinte kommentarer på nett hver natt."],
   },
   {
     name: "Jonas", age: 9, sprite: SPRITES.boy, x: 12.5, y: 27.6, prop: "is", guardian: "Pappa", place: "park",
+    hint: "Han tror på alt voksne sier.", weak: "lure", tough: "erte",
     future: ["Jonas, 38. Selger brukte biler med skjulte feil.", "Jonas, 45. Tar den siste parkeringsplassen med vilje."],
   },
   {
     name: "Sara", age: 8, sprite: SPRITES.girl2, x: 33.5, y: 10.6, prop: "ballong", guardian: "Vaktmesteren", place: "skolegard",
+    hint: "Ballongen er det fineste hun eier.", weak: "ta", tough: "erte",
     future: ["Sara, 29. Influencer. Selger vitaminer som ikke virker.", "Sara, 36. Sier opp folk på e-post fredag kl. 16."],
   },
   {
     name: "Mats", age: 10, sprite: SPRITES.boy, x: 41.5, y: 11.2, prop: "fotball", guardian: "Vaktmesteren", place: "skolegard",
+    hint: "Han har fem baller hjemme, men tåler ikke å bli ledd av.", weak: "erte", tough: "ta",
     future: ["Mats, 40. Fotballtrener som roper på åtteåringer.", "Mats, 33. Svarer «som nevnt i min forrige e-post» på alt."],
   },
   // inside the school (src/map.ts: buildSchool), open from stage 2
   {
     name: "Ida", age: 9, sprite: SPRITES.girl, x: 3.5, y: 9.6, prop: "matpakke", guardian: "Læreren", place: "klasserom", area: "school",
+    hint: "Hun bryr seg veldig om hva de andre i klassen synes.", weak: "erte", tough: "ta",
     future: ["Ida, 37. Spiser kollegenes lunsj fra kjøleskapet og skylder på vaskehjelpen.", "Ida, 44. Sender «Hvem tok yoghurten min?» til hele firmaet."],
   },
   {
     name: "Oskar", age: 11, sprite: SPRITES.boy, x: 9.5, y: 9.6, prop: "lekser", guardian: "Læreren", place: "klasserom", area: "school",
+    hint: "Han stoler blindt på det som står skrevet.", weak: "lure", tough: "erte",
     future: ["Oskar, 39. Revisor. Finner feil i alt, også i bryllupstalen din.", "Oskar, 46. Retter skrivefeil i kommentarfeltet til NRK."],
   },
   {
     name: "Nora", age: 10, sprite: SPRITES.girl2, x: 14.5, y: 2.9, prop: "kort", guardian: "Rektor", place: "korridor", area: "school",
+    hint: "Hun har samlet i to år, og ingen lurer henne.", weak: "ta", tough: "lure",
     future: ["Nora, 35. Selger «sjeldne» NFT-er til pensjonister.", "Nora, 42. Bytter alltid til seg det beste stykket av kaka."],
   },
   {
     name: "Theo", age: 8, sprite: SPRITES.boy, x: 17.5, y: 9.4, prop: "fotball", guardian: "Gymlæreren", place: "gymsal", area: "school",
+    hint: "Han er minst i klassen, og han vet det.", weak: "erte", tough: "lure",
     future: ["Theo, 41. Velger alltid lag sist med vilje.", "Theo, 36. Sier «det er bare en lek» når han taper."],
   },
 ];
@@ -190,11 +213,11 @@ export const WARES: Ware[] = [
   { name: "Bart og solbriller", price: 25, icon: "bart", calm: 40, text: "Ingen kjenner deg igjen. Mistanken faller med 40." },
   {
     name: "Grønnsåpe", price: 15, icon: "sape", text: "Ett kort: grønnsåpe i skoa. Virker på alle unger.",
-    card: { label: "Grønnsåpe i skoa", icon: "sape", dmg: 2, text: "Det skummer i hvert skritt. Hele gata hører det: squish, squish." },
+    card: { label: "Grønnsåpe i skoa", kind: "lure", noise: 1, icon: "sape", dmg: 2, text: "Det skummer i hvert skritt. Hele gata hører det: squish, squish." },
   },
   {
     name: "Sjokolade med chili", price: 10, icon: "sjokolade", text: "Ett kort: gi bort sjokolade. Ser snill ut. Er det ikke.",
-    card: { label: "Gi bort sjokolade", icon: "sjokolade", dmg: 2, text: "Smil. Så svette. Så en hel liter melk." },
+    card: { label: "Gi bort sjokolade", kind: "lure", noise: 0, icon: "sjokolade", dmg: 2, text: "Smil. Så svette. Så en hel liter melk." },
   },
 ];
 
