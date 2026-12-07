@@ -6,20 +6,26 @@ yet. Each person works with a coding agent. `README.md` is the guide for humans;
 ## The game
 "Pakten" (working title): a top-down browser game. The idea and the design: `docs/IDEER.md`, `docs/SPILLDESIGN.md`.
 Dark humour, but the kids are never hurt or abused: their misery comes from loss, humiliation and broken dreams.
-- `src/content.ts`: what is in the game (kids, adults, pranks, futures, the devil's jobs). New content goes here.
+- `src/content.ts`: what is in the game (kids, adults, pranks, futures, the devil's jobs, wares, mails, ad campaigns).
+  New content goes here. A kid or adult with `area: "school"` is inside the school; others are on the street.
 - `src/state.ts`: the numbers (kroner, souls, days to live, suspicion) and the rules that change them. Tested.
-- `src/map.ts`: the street and the office, built from tiles of `public/assets/urban.png` (Kenney, CC0).
+- `src/map.ts`: the street, the office and the school (`buildSchool`), built from tiles of `public/assets/urban.png` (Kenney, CC0).
   The sheet has no plain house walls, so walls, windows and doors (`wallTile`) and the park fence are drawn by hand in
   `src/draw.ts`. Roofs use the sheet's edge and ridge tiles; a tree is two tiles (crown in `over`, foot in `obj`).
 - `src/game.ts`: the loop, the scenes (intro, world, prank scene, game over), dialogs. `src/draw.ts`: drawing.
-- `src/script.ts` + `src/cutscene.ts`: the opening animation (the doctor, then the devil in the cellar). One voice file
-  per line in `public/audio/intro/` (ElevenLabs); a new line needs its mp3 (`npm test` checks).
+- `src/script.ts` + `src/cutscene.ts`: the animations: the opening (`SCRIPT`) and the ending (`ENDING`, then the
+  player's choice: `ENDING_JOB` or `ENDING_NO`). The ending starts from the last job in `MISSIONS` (`finale`). One voice
+  file per line in `public/audio/intro/` (ElevenLabs: Erling, the devil and the doctor keep their voices); a new line
+  needs its mp3 (`npm test` checks).
+- `src/save.ts`: the save in `localStorage`, checked when read. Something new the player owns goes in `SaveData`,
+  `snapshot()` and `restore()` in `src/game.ts`.
 - `src/sfx.ts`: sound effects (`sfx("pop")`, files in `public/audio/sfx/`) and the cutscene music (`Track`, files in
   `public/audio/musikk/`). A new sound is one name in `SFX` plus its mp3 (`npm test` checks); a prank's sound is `sound` in `PRANKS`.
 - The prank scene is a card game: each prank in `PRANKS` is a card with a hand-drawn `icon` (`src/icons.ts`, 12 x 12
   pixels). Panels use `box()` and the colours in `UI`, text uses `FONT` (Pixelify Sans), all in `src/draw.ts`.
-- `src/pc.ts`: the PC in the office. A desktop of programs (`APPS`; the rest say "kommer snart"); the first is the
-  shop Rema 666. A new ware is one entry in `WARES` (`src/content.ts`) with an icon in `src/icons.ts`.
+- `src/pc.ts`: the PC in the office. A desktop of programs (`APPS`): Rema 666 (the shop: a new ware is one entry in
+  `WARES` with an icon in `src/icons.ts`; a ware with a `card` is used up), E-post (`MAILS`, with bonus jobs) and
+  Nettbank.
 - No emojis in the game: icons are drawn (`src/draw.ts`, `src/icons.ts`) or come from a tile sheet.
 - Graphics and sounds only with a licence that allows it (CC0 or CC BY with credit), written in `README.md`.
 - In development, `game` in the browser console is the running game: `game.tick(0.05)` steps it by hand.

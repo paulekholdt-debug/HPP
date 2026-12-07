@@ -11,8 +11,13 @@ med djevelen: han lever for alltid, så lenge han gjør barn miserable. Gå rund
 - Gå bort til et barn og trykk E for ugagn-scenen. Hold deg unna den gule synskjeglen til de voksne: blir du sett,
   stiger mistanken, og full mistanke betyr politiet.
 - Hver unge som griner gir kroner, en sjel og 45 dager mer livstid. Går livstiden til 0, kommer djevelen.
-- På kontoret (kjelleren i blokka): djevelens telefon gir oppdrag, PC-en har nettbutikken Rema 666 (utstyr og forkledning), og med 5 sjeler kan du
-  ansette Kevin.
+- På kontoret (kjelleren i blokka): djevelens telefon gir oppdrag. PC-en har nettbutikken Rema 666 (utstyr, forkledning
+  og ekstra kort), e-post fra djevelen med bonusoppdrag, og Nettbank (3 % rente i minuttet, og politiet kan ikke ta
+  pengene der).
+- Trinn 2 (5 sjeler): ansett Kevin, og skoledøra i skolegården åpner (klasserom, korridor og gymsal, med rektor på vakt).
+  Trinn 3 (12): reklamebyrået, kampanjer som gir mange sjeler på én gang. Trinn 4 (20): djevelen kommer tilbake, og du
+  velger slutten.
+- Spillet lagrer seg selv i nettleseren. På startskjermen: Enter fortsetter, N starter et nytt spill.
 
 ## Installer (første gang)
 
