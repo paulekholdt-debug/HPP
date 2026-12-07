@@ -1,5 +1,5 @@
 // Drawing helpers: tiles from the atlas, people, small pixel icons, text boxes.
-import { ATLAS_COLS, CHALK, FENCE_C, FENCE_H, FENCE_V, MATTRESS, PHONE, WALL, readWall, type WallPart, type WallStyle } from "./map";
+import { ATLAS_COLS, CHALK, FENCE_C, FENCE_H, FENCE_V, MATTRESS, PC, PHONE, WALL, readWall, type WallPart, type WallStyle } from "./map";
 
 export const TILE = 16;
 
@@ -34,6 +34,13 @@ export function drawTile(g: CanvasRenderingContext2D, id: number, x: number, y: 
     g.fillStyle = "#57534e"; g.fillRect(x + p, y + 6 * p, 14 * p, 10 * p);
     g.fillStyle = "#dc2626"; g.fillRect(x + 3 * p, y + 2 * p, 10 * p, 6 * p);
     g.fillStyle = "#991b1b"; g.fillRect(x + 4 * p, y + 1 * p, 8 * p, 2 * p);
+  } else if (id === PC) {
+    g.fillStyle = "#78350f"; g.fillRect(x, y + 9 * p, size, 5 * p);
+    g.fillStyle = "#451a03"; g.fillRect(x + p, y + 14 * p, 2 * p, 2 * p); g.fillRect(x + 13 * p, y + 14 * p, 2 * p, 2 * p);
+    g.fillStyle = "#d6d3d1"; g.fillRect(x + 3 * p, y, 10 * p, 8 * p); g.fillRect(x + 7 * p, y + 8 * p, 2 * p, p);
+    g.fillStyle = "#b91c1c"; g.fillRect(x + 4 * p, y + p, 8 * p, 6 * p);
+    g.fillStyle = "#fde68a"; g.fillRect(x + 5 * p, y + 2 * p, 3 * p, p);
+    g.fillStyle = "#e7e5e4"; g.fillRect(x + 4 * p, y + 10 * p, 8 * p, 2 * p);
   } else if (id === CHALK) {
     ["#f87171", "#fbbf24", "#4ade80", "#60a5fa"].forEach((c, i) => {
       g.fillStyle = c; g.fillRect(x - 4 * p, y + (5 + i * 2) * p, 24 * p, 2 * p);

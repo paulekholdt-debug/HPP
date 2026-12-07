@@ -11,7 +11,7 @@ med djevelen: han lever for alltid, så lenge han gjør barn miserable. Gå rund
 - Gå bort til et barn og trykk E for ugagn-scenen. Hold deg unna den gule synskjeglen til de voksne: blir du sett,
   stiger mistanken, og full mistanke betyr politiet.
 - Hver unge som griner gir kroner, en sjel og 45 dager mer livstid. Går livstiden til 0, kommer djevelen.
-- På kontoret (kjelleren i blokka): djevelens telefon gir oppdrag, lageret selger utstyr, og med 5 sjeler kan du
+- På kontoret (kjelleren i blokka): djevelens telefon gir oppdrag, PC-en har nettbutikken Rema 666 (utstyr og forkledning), og med 5 sjeler kan du
   ansette Kevin.
 
 ## Installer (første gang)

@@ -18,6 +18,8 @@ Dark humour, but the kids are never hurt or abused: their misery comes from loss
   `public/audio/musikk/`). A new sound is one name in `SFX` plus its mp3 (`npm test` checks); a prank's sound is `sound` in `PRANKS`.
 - The prank scene is a card game: each prank in `PRANKS` is a card with a hand-drawn `icon` (`src/icons.ts`, 12 x 12
   pixels). Panels use `box()` and the colours in `UI`, text uses `FONT` (Pixelify Sans), all in `src/draw.ts`.
+- `src/pc.ts`: the PC in the office. A desktop of programs (`APPS`; the rest say "kommer snart"); the first is the
+  shop Rema 666. A new ware is one entry in `WARES` (`src/content.ts`) with an icon in `src/icons.ts`.
 - No emojis in the game: icons are drawn (`src/draw.ts`, `src/icons.ts`) or come from a tile sheet.
 - Graphics and sounds only with a licence that allows it (CC0 or CC BY with credit), written in `README.md`.
 - In development, `game` in the browser console is the running game: `game.tick(0.05)` steps it by hand.
