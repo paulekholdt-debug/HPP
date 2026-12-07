@@ -54,4 +54,9 @@ Pikselgrafikken er Kenneys **RPG Urban Pack** (CC0, fri bruk, også kommersielt)
 `public/assets/urban.png`, lisensen i `public/assets/urban-LICENSE.txt`. Hvilken rute som er hva: `src/map.ts`
 (`TILES`) og `src/content.ts` (`SPRITES`). Takk til Kenney (www.kenney.nl).
 
+## Lyd
+
+Stemmene i åpningsanimasjonen (`public/audio/intro/`) er laget med ElevenLabs (betalt Creator-abonnement, som
+tillater kommersiell bruk). Replikkene står i `src/script.ts`: endrer du en replikk, lag lydfila på nytt.
+
 Bruker du en kodeagent (Claude Code e.l.), leser den reglene i `AGENTS.md` og gjør disse stegene for deg.
