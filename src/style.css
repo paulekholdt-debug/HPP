@@ -6,6 +6,76 @@ body {
   font-family: system-ui, sans-serif;
   background: #111827;
   color: #f9fafb;
+  overflow: hidden;
 }
 #app { text-align: center; }
-h1 { font-size: 4rem; margin: 0; }
+h1 { font-size: clamp(2rem, 6vw, 4rem); margin: 0 0 1rem; }
+
+.timer {
+  font-size: clamp(6rem, 25vw, 14rem);
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: #facc15;
+}
+.timer.pop { animation: pop 0.4s ease-out; }
+@keyframes pop {
+  from { transform: scale(1.4); opacity: 0.4; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+.blast {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  font-size: 12rem;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  animation: blast 1.2s ease-out forwards;
+}
+@keyframes blast {
+  0% { transform: translate(-50%, -50%) scale(0.2); opacity: 1; }
+  40% { transform: translate(-50%, -50%) scale(2.2); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(3); opacity: 0; }
+}
+
+.spark {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: spark 1s ease-out forwards;
+}
+@keyframes spark {
+  from { transform: translate(-50%, -50%); opacity: 1; }
+  to { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.2); opacity: 0; }
+}
+
+body.shake { animation: shake 0.5s; }
+@keyframes shake {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-12px, 8px); }
+  40% { transform: translate(10px, -10px); }
+  60% { transform: translate(-8px, -6px); }
+  80% { transform: translate(6px, 10px); }
+}
+
+body.flash::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: #fff7ed;
+  pointer-events: none;
+  animation: flash 0.6s ease-out forwards;
+}
+@keyframes flash {
+  from { opacity: 0.9; }
+  to { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timer.pop, .blast, .spark, body.shake, body.flash::after { animation-duration: 0.01s; }
+}
