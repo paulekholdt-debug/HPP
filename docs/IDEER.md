@@ -1,6 +1,6 @@
 # Ideer til spillet
 
-Alt vi har kommet på. Ingenting her er bestemt ennå. Legg til nye ideer nederst i riktig del, eller under «Nye ideer».
+Alt vi har kommet på. Hvordan spillet fungerer, med skisser: `docs/SPILLDESIGN.md`. Ingenting her er bestemt ennå. Legg til nye ideer nederst i riktig del, eller under «Nye ideer».
 
 ## Historien
 
