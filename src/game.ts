@@ -9,6 +9,7 @@ import {
 import { Cutscene } from "./cutscene";
 import { Music } from "./music";
 import { drawIcon } from "./icons";
+import { Pc } from "./pc";
 import { sfx } from "./sfx";
 import { CHALK, buildOffice, buildStreet, isSolid, type Spot, type TileMap } from "./map";
 import {
@@ -122,6 +123,7 @@ export class Game {
   private adults: Adult[] = [];
 
   private dialog: Dialog | null = null;
+  private pc: Pc | null = null;
   private prank: PrankState | null = null;
   private toasts: { text: string; t: number }[] = [];
   private seenToast = 0;
@@ -169,6 +171,7 @@ export class Game {
       moving: false, anim: 0, def, pathI: 0, lookI: 0, wait: 2 + Math.random() * 2, sees: false,
     }));
     this.dialog = null;
+    this.pc = null;
     this.prank = null;
     this.toasts = [];
     this.boom = [];
@@ -253,6 +256,11 @@ export class Game {
       return;
     }
     if (this.dialog) { this.updateDialog(); return; }
+    if (this.pc) {
+      this.pc.update();
+      if (!this.pc.open) this.pc = null;
+      return;
+    }
 
     this.updateClock(dt);
     if (this.scene === "prank") this.updatePrank();
@@ -479,30 +487,30 @@ export class Game {
       case "kiosk":
         this.openDialog("Kiosken", ["Stengt. Det henger en lapp i vinduet: «Godteritjuv i området. Vær på vakt.»"]);
         break;
-      case "shop": {
-        const has = this.items.has("nal");
-        this.openDialog("Lager: kjøp utstyr", [`Du har ${this.stats.kroner} kr.`], [
-          {
-            label: has ? "Nål på stang (har)" : "Nål på stang: 20 kr",
-            disabled: has || this.stats.kroner < 20,
-            act: () => {
-              this.stats = { ...this.stats, kroner: this.stats.kroner - 20 };
-              this.items.add("nal");
-              this.toast("Du kjøpte nål på stang. Ballonger og fotballer, pass dere.");
-            },
-          },
-          { label: "Grønnsåpe (kommer snart)", disabled: true, act: () => {} },
-          { label: "Sjokolade (kommer snart)", disabled: true, act: () => {} },
-          close,
-        ]);
-        break;
-      }
+      case "pc": this.openPc(); break;
       case "phone": this.phone(); break;
       case "hire": this.hire(); break;
       case "ads":
         this.openDialog("Reklamebyrå", ["Låst til trinn 4 (Landet).", "Her kan du senere kjøpe kampanjer som «Julenissen finnes ikke»."]);
         break;
     }
+  }
+
+  private openPc(): void {
+    this.pc = new Pc({
+      kroner: () => this.stats.kroner,
+      mistanke: () => this.stats.mistanke,
+      has: (i) => this.items.has(i),
+      buy: (w) => {
+        this.stats = addSuspicion({ ...this.stats, kroner: this.stats.kroner - w.price }, -(w.calm ?? 0));
+        if (w.item) this.items.add(w.item);
+        sfx("coin");
+      },
+      hit: (...k) => this.hit(...k),
+      confirm: () => this.confirm(),
+      addHit: (x, y, w, h, fn) => this.hits.push({ x, y, w, h, fn }),
+      blip: () => sfx("blip", 0.4),
+    });
   }
 
   private phone(): void {
@@ -604,7 +612,7 @@ export class Game {
     const pr = this.prank!;
     const o = pr.options[i];
     if (!o) return;
-    if (o.needs && !this.items.has(o.needs)) { pr.log = ["Det kortet trenger nål på stang.", "Kjøp den på lageret i kjelleren."]; return; }
+    if (o.needs && !this.items.has(o.needs)) { pr.log = ["Det kortet trenger nål på stang.", "Bestill den på Rema 666, på PC-en i kjelleren."]; return; }
     const k = pr.kid;
     const before = k.mood;
     k.mood = lowerMood(k.mood, o.dmg);
@@ -692,6 +700,7 @@ export class Game {
     else this.renderWorld();
     this.renderHud();
     this.renderToasts();
+    if (this.pc) this.pc.render(this.g, this.w, this.h);
     if (this.dialog) this.renderDialog(this.dialog);
   }
 
@@ -739,7 +748,7 @@ export class Game {
       const phoneRinging = !this.missionActive && this.missionIdx < MISSIONS.length;
       if (phoneRinging && Math.floor(this.time * 3) % 2 === 0) text(g, "!", sx(2.8), sy(5.9), 28, "#facc15", "center", true);
       const at: Record<string, [number, number, CanvasTextAlign]> = {
-        shop: [0.5, 1.45, "center"], phone: [0.5, 1.5, "center"], hire: [0.5, 1.5, "center"],
+        pc: [0.5, 1.5, "center"], phone: [0.5, 1.5, "center"], hire: [0.5, 1.5, "center"],
         ads: [-0.15, 0.6, "right"], exit: [0.5, -0.25, "center"],
       };
       for (const s of this.office.spots) {
@@ -750,7 +759,7 @@ export class Game {
     }
 
     const near = this.nearest();
-    if (near && !this.dialog) {
+    if (near && !this.dialog && !this.pc) {
       const label = near.kind === "kid" ? (near.kid.mood === 0 ? `${near.kid.name} griner` : `Gjør ugagn mot ${near.kid.name}`) : near.spot.label;
       const s = `[E] ${label}`;
       g.font = `700 16px ${FONT}`;

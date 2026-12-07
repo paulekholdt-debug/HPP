@@ -120,4 +120,25 @@ export const MISSIONS: Mission[] = [
   { need: 8, days: 240, kr: 80, text: "Åtte. Gjør meg stolt, Erling." },
 ];
 
+/** A thing for sale on Rema 666, the shop on the office PC. */
+export interface Ware {
+  name: string;
+  price: number;
+  icon: IconName;
+  text: string;
+  /** A tool you keep (it opens a prank card). */
+  item?: Item;
+  /** Suspicion it takes away at once. */
+  calm?: number;
+  /** Shown, but not for sale yet. */
+  soon?: boolean;
+}
+
+export const WARES: Ware[] = [
+  { name: "Nål på stang", price: 20, icon: "nal", item: "nal", text: "Til ballonger og fotballer. Holder evig." },
+  { name: "Bart og solbriller", price: 25, icon: "bart", calm: 40, text: "Ingen kjenner deg igjen. Mistanken faller med 40." },
+  { name: "Grønnsåpe", price: 15, icon: "sape", soon: true, text: "Gjør sklia til en rakett." },
+  { name: "Sjokolade med chili", price: 10, icon: "sjokolade", soon: true, text: "Ser snill ut. Er det ikke." },
+];
+
 export const HELP = "Piltaster/WASD: gå   E: gjør noe   Esc: lukk   M: musikk av/på";

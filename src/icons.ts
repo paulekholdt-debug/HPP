@@ -1,9 +1,9 @@
 // Small pixel pictures for the prank cards, drawn by hand: 12 x 12, one letter per pixel ("." = nothing).
-// K outline, W white, G grey, B blue, b light blue, R red, P pink, O orange, Y yellow, N brown.
+// K outline, W white, G grey, B blue, b light blue, R red, P pink, O orange, Y yellow, N brown, n dark brown, g green.
 
 export const ICON_COLORS: Record<string, string> = {
   K: "#1f2937", W: "#f9fafb", G: "#9ca3af", B: "#3b82f6", b: "#bfdbfe", R: "#dc2626", P: "#f9a8d4",
-  O: "#d97706", Y: "#facc15", N: "#92400e",
+  O: "#d97706", Y: "#facc15", N: "#92400e", n: "#5c2a0a", g: "#4ade80",
 };
 
 export const ICONS = {
@@ -131,6 +131,48 @@ export const ICONS = {
     "....ONOO....",
     ".....OO.....",
     ".....OO.....",
+    "............",
+  ],
+  bart: [
+    "............",
+    "............",
+    "KKKKKKKKKKKK",
+    "KKKKK..KKKKK",
+    ".KKKK..KKKK.",
+    "..KK....KK..",
+    "............",
+    "............",
+    "..NNNNNNNN..",
+    ".NNNNNNNNNN.",
+    "NNN......NNN",
+    "............",
+  ],
+  sape: [
+    "....GGGG....",
+    ".....GG.....",
+    "....KKKK....",
+    "...KggggK...",
+    "..KggggggK..",
+    "..KgWggggK..",
+    "..KgWggggK..",
+    "..KggggggK..",
+    "..KggggggK..",
+    "..KggggggK..",
+    "...KKKKKK...",
+    "............",
+  ],
+  sjokolade: [
+    "............",
+    "..RRRRRRRR..",
+    "..RWWRRWWR..",
+    "..RRRRRRRR..",
+    "..NNNNNNNN..",
+    "..NnNNnNNN..",
+    "..NNNNNNNN..",
+    "..NnNNnNNN..",
+    "..NNNNNNNN..",
+    "..NnNNnNNN..",
+    "..NNNNNNNN..",
     "............",
   ],
 };

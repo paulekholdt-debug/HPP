@@ -8,6 +8,8 @@ export const WALL = -2;
 export const MATTRESS = -3;
 export const PHONE = -4;
 export const CHALK = -5;
+/** A desk with the office PC. */
+export const PC = -9;
 /** The park fence: along the top or bottom, along a side, a corner, a gate post. */
 export const FENCE_H = -6;
 export const FENCE_V = -7;
@@ -254,11 +256,12 @@ export function buildOffice(): { map: TileMap; spots: Spot[] } {
   thing(m, 10, 1, T.shelf);
   thing(m, 11, 1, T.boxes);
   thing(m, 2, 6, PHONE);
+  thing(m, 11, 6, PC);
   thing(m, 6, 0, T.door);
   thing(m, 7, H - 1, T.greyDoor);
   thing(m, W - 1, 4, T.door);
   const spots: Spot[] = [
-    { id: "shop", x: 10, y: 1, label: "Lager: kjøp utstyr" },
+    { id: "pc", x: 11, y: 6, label: "PC-en" },
     { id: "phone", x: 2, y: 6, label: "Djevelens telefon" },
     { id: "hire", x: 6, y: 0, label: "Rekruttering" },
     { id: "ads", x: 13, y: 4, label: "Reklamebyrå" },

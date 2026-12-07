@@ -25,3 +25,18 @@ describe("the sounds", () => {
     for (const t of ["kjeller", "djevel"]) expect(files).toContain(`../public/audio/musikk/${t}.mp3`);
   });
 });
+
+describe("the pictures on cards and wares", () => {
+  it("are full 12 x 12 grids with known colours, and every ware has one", async () => {
+    const { ICONS, ICON_COLORS } = await import("./icons");
+    const { WARES } = await import("./content");
+    for (const [name, rows] of Object.entries(ICONS)) {
+      expect(rows, name).toHaveLength(12);
+      for (const row of rows) {
+        expect(row, name).toHaveLength(12);
+        for (const c of row) if (c !== ".") expect(ICON_COLORS[c], `${name}: ${c}`).toBeDefined();
+      }
+    }
+    for (const w of WARES) expect(ICONS[w.icon], w.name).toBeDefined();
+  });
+});
