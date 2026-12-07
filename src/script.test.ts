@@ -16,3 +16,12 @@ describe("the opening animation", () => {
     }
   });
 });
+
+describe("the sounds", () => {
+  it("has a file for every sound effect and both music tracks", async () => {
+    const { SFX } = await import("./sfx");
+    const files = Object.keys(import.meta.glob("../public/audio/{sfx,musikk}/*.mp3"));
+    for (const name of SFX) expect(files).toContain(`../public/audio/sfx/${name}.mp3`);
+    for (const t of ["kjeller", "djevel"]) expect(files).toContain(`../public/audio/musikk/${t}.mp3`);
+  });
+});

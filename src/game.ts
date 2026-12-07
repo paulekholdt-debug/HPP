@@ -8,6 +8,7 @@ import {
 } from "./draw";
 import { Cutscene } from "./cutscene";
 import { Music } from "./music";
+import { sfx } from "./sfx";
 import { CHALK, buildOffice, buildStreet, isSolid, type Spot, type TileMap } from "./map";
 import {
   DAYS_PER_SOUL, GLAD, MOODS, START, STAGES, addSoul, addSuspicion, caught, formatLifetime, kidCried, lowerMood, passTime, stage,
@@ -235,6 +236,7 @@ export class Game {
         this.cutscene = null;
         this.scene = "world";
         this.toast("Telefonen ringer. Gå bort til den røde telefonen og trykk E.");
+        sfx("phone", 0.5);
       }
       return;
     }
@@ -401,6 +403,7 @@ export class Game {
 
   private getCaught(): void {
     this.stats = caught(this.stats);
+    sfx("caught", 0.8);
     this.where = "office";
     Object.assign(this.player, { x: 7.5, y: 7.6, dir: "up" });
     this.openDialog("Politiet tok deg", [
@@ -576,6 +579,7 @@ export class Game {
       return;
     }
     const n = pr.options.length;
+    if (this.hit("arrowdown", "s", "arrowup", "w", "arrowright", "d", "arrowleft", "a")) sfx("blip", 0.4);
     if (this.hit("arrowdown", "s")) pr.sel = (pr.sel + 2) % n;
     if (this.hit("arrowup", "w")) pr.sel = (pr.sel - 2 + n) % n;
     if (this.hit("arrowright", "d")) pr.sel = (pr.sel + 1) % n;
@@ -601,11 +605,15 @@ export class Game {
     if (o.kr) this.stats = { ...this.stats, kroner: this.stats.kroner + o.kr };
     if (o === STEAL_CANDY) k.candy = false;
     if (o.takesProp) pr.propGone = true;
+    if (o.sound) sfx(o.sound);
+    if (o.kr) sfx("coin", 0.6);
     pr.options = pr.options.filter((x) => x !== o); // each prank once a visit
     pr.sel = 0;
     if (k.mood === 0) {
       const kr = 2 + Math.floor(Math.random() * 5);
       this.stats = kidCried(this.stats, kr);
+      sfx("cry", 0.8);
+      setTimeout(() => sfx("soul", 0.8), 1200);
       k.cryTimer = CRY_SECONDS;
       pr.log = [o.text, `${k.name} griner! Du får ${kr + (o.kr ?? 0)} kr, én sjel og ${DAYS_PER_SOUL} dager mer å leve.`];
       pr.ended = true;
@@ -619,6 +627,7 @@ export class Game {
       if (pr.rounds <= 0) {
         k.mood = Math.min(GLAD, k.mood + 1);
         this.stats = addSuspicion(this.stats, CAUGHT_SUSPICION);
+        sfx("caught", 0.7);
         pr.log = [o.text, `${pr.guardian} snur seg og ser deg! «Hva driver du med?» Du stikker av. +${CAUGHT_SUSPICION} mistanke, og ${k.name} blir trøstet.`];
         pr.ended = true;
       }
@@ -643,6 +652,8 @@ export class Game {
       this.missionIdx++;
       this.stats = { ...this.stats, dager: this.stats.dager + m.days, kroner: this.stats.kroner + m.kr };
       this.toast(`Djevelen: «Godt jobbet.» +${m.days} dager og ${m.kr} kr. Telefonen ringer igjen.`);
+      sfx("coin");
+      sfx("phone", 0.5);
     }
   }
 

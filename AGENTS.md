@@ -14,6 +14,8 @@ Dark humour, but the kids are never hurt or abused: their misery comes from loss
 - `src/game.ts`: the loop, the scenes (intro, world, prank scene, game over), dialogs. `src/draw.ts`: drawing.
 - `src/script.ts` + `src/cutscene.ts`: the opening animation (the doctor, then the devil in the cellar). One voice file
   per line in `public/audio/intro/` (ElevenLabs); a new line needs its mp3 (`npm test` checks).
+- `src/sfx.ts`: sound effects (`sfx("pop")`, files in `public/audio/sfx/`) and the cutscene music (`Track`, files in
+  `public/audio/musikk/`). A new sound is one name in `SFX` plus its mp3 (`npm test` checks); a prank's sound is `sound` in `PRANKS`.
 - No emojis in the game: icons are drawn (`src/draw.ts`) or come from a tile sheet.
 - Graphics and sounds only with a licence that allows it (CC0 or CC BY with credit), written in `README.md`.
 - In development, `game` in the browser console is the running game: `game.tick(0.05)` steps it by hand.

@@ -56,7 +56,7 @@ Pikselgrafikken er Kenneys **RPG Urban Pack** (CC0, fri bruk, også kommersielt)
 
 ## Lyd
 
-Stemmene i åpningsanimasjonen (`public/audio/intro/`) er laget med ElevenLabs (betalt Creator-abonnement, som
+Stemmene i åpningsanimasjonen (`public/audio/intro/`), musikken i den (`public/audio/musikk/`) og lydeffektene (`public/audio/sfx/`) er laget med ElevenLabs (betalt Creator-abonnement, som
 tillater kommersiell bruk). Replikkene står i `src/script.ts`: endrer du en replikk, lag lydfila på nytt.
 
 Bakgrunnsmusikken er ikke i repoet: den er opphavsrettsbeskyttet. Legg en mp3 du selv har rett til å bruke i
