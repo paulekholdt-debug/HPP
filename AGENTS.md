@@ -3,9 +3,20 @@
 A project by three friends: Henrik, Peter and Paul. What it becomes (a game, websites, something else) is not decided
 yet. Each person works with a coding agent. `README.md` is the guide for humans; this file is for agents.
 
+## The game
+"Pakten" (working title): a top-down browser game. The idea and the design: `docs/IDEER.md`, `docs/SPILLDESIGN.md`.
+Dark humour, but the kids are never hurt or abused: their misery comes from loss, humiliation and broken dreams.
+- `src/content.ts`: what is in the game (kids, adults, pranks, futures, the devil's jobs). New content goes here.
+- `src/state.ts`: the numbers (kroner, souls, days to live, suspicion) and the rules that change them. Tested.
+- `src/map.ts`: the street and the office, built from tiles of `public/assets/urban.png` (Kenney, CC0).
+- `src/game.ts`: the loop, the scenes (intro, world, prank scene, game over), dialogs. `src/draw.ts`: drawing.
+- No emojis in the game: icons are drawn (`src/draw.ts`) or come from a tile sheet.
+- Graphics and sounds only with a licence that allows it (CC0 or CC BY with credit), written in `README.md`.
+- In development, `game` in the browser console is the running game: `game.tick(0.05)` steps it by hand.
+
 ## Stack
-- Vite + TypeScript (strict), plain DOM for now. Tests with Vitest (`*.test.ts` next to the code).
-- Add a dependency (React, a game library, ...) only when it saves real work, and say why in the PR.
+- Vite + TypeScript (strict), drawn on one `<canvas>`. Tests with Vitest (`*.test.ts` next to the code).
+- Add a dependency (a game library, ...) only when it saves real work, and say why in the PR.
 
 ## Run it
 ```bash
