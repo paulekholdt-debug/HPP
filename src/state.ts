@@ -21,8 +21,10 @@ export const START: Stats = { kroner: 10, sjeler: 0, dager: 365, mistanke: 0, gr
 export const DAYS_PER_SOUL = 45;
 /** Souls needed to reach each stage (index = stage - 1). */
 export const STAGES = [
-  { navn: "Gata", sjeler: 0 },
-  { navn: "Nabolaget", sjeler: 5 },
+  { navn: "Gata", sjeler: 0, opens: "" },
+  { navn: "Nabolaget", sjeler: 5, opens: "Rekrutteringen på kontoret og skoledøra er åpne." },
+  { navn: "Byen", sjeler: 12, opens: "Reklamebyrået på kontoret er åpent." },
+  { navn: "Landet", sjeler: 20, opens: "Djevelen vil snakke med deg." },
 ];
 
 export function lowerMood(mood: number, by: number): number {

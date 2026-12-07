@@ -14,7 +14,9 @@ export const SPRITES = {
   girl2: 428,
 };
 
-export type Prop = "kritt" | "is" | "ballong" | "fotball";
+export type Prop = "kritt" | "is" | "ballong" | "fotball" | "matpakke" | "lekser" | "kort";
+/** The maps where people can be. */
+export type Area = "street" | "school";
 export type Item = "nal";
 
 export interface PrankDef {
@@ -49,6 +51,21 @@ export const PRANKS: Record<Prop, PrankDef[]> = {
     { label: "Klipp snora", icon: "saks", takesProp: true, dmg: 2, text: "Ballongen svever opp over skoletaket." },
     { label: "«Ballonger er for babyer»", icon: "snakk", dmg: 1, text: "Hun gjemmer ballongen bak ryggen." },
   ],
+  matpakke: [
+    { label: "Bytt pålegget med sardiner", icon: "fisk", takesProp: true, dmg: 2, text: "Hun åpner matpakka. Hele klassen sier «æsj» samtidig." },
+    { label: "Spis matpakka hennes", icon: "matpakke", takesProp: true, dmg: 2, text: "Du spiser begge skivene. Hun får en eplebåt av læreren." },
+    { label: "«Leverpostei? Igjen?»", icon: "snakk", dmg: 1, text: "Hun lukker boksen fort og ser ned i pulten." },
+  ],
+  lekser: [
+    { label: "Søl kakao på leksene", icon: "kopp", takesProp: true, dmg: 2, text: "Tre timer med brøk. Nå er det en brun innsjø." },
+    { label: "Rett svarene til feil", icon: "blyant", dmg: 2, text: "Han får 0 av 20. Læreren skriver «Kom og snakk med meg»." },
+    { label: "«Det var ikke lekser i dag»", icon: "snakk", dmg: 1, text: "Han har gjort lekser hele helgen. For ingenting." },
+  ],
+  kort: [
+    { label: "Bytt til deg det beste kortet", icon: "kort", takesProp: true, dmg: 2, kr: 4, text: "Hun får et gammelt busskort for det. Hun skjønner det først i morgen." },
+    { label: "Søl brus på samlingen", icon: "vann", takesProp: true, dmg: 2, text: "Alle kortene klistrer seg sammen til ett stort kort." },
+    { label: "«De kortene er ikke verdt noe»", icon: "snakk", dmg: 1, text: "Hun har spart i to år. Hun teller dem på nytt." },
+  ],
   fotball: [
     { label: "Punkter ballen", icon: "nal", sound: "hiss", takesProp: true, dmg: 3, needs: "nal", text: "Psssssss. Ballen blir til en pannekake." },
     { label: "Spark ballen opp på taket", icon: "ball", takesProp: true, dmg: 2, text: "Den blir liggende i takrenna. For alltid." },
@@ -68,7 +85,9 @@ export interface KidDef {
   /** The adult who looks after this kid (their name), if any. */
   guardian?: string;
   /** Where the prank scene happens. */
-  place: "fortau" | "park" | "skolegard";
+  place: "fortau" | "park" | "skolegard" | "klasserom" | "korridor" | "gymsal";
+  /** The map the kid is on (default: the street). */
+  area?: Area;
   future: string[];
 }
 
@@ -89,6 +108,23 @@ export const KIDS: KidDef[] = [
     name: "Mats", age: 10, sprite: SPRITES.boy, x: 41.5, y: 11.2, prop: "fotball", guardian: "Vaktmesteren", place: "skolegard",
     future: ["Mats, 40. Fotballtrener som roper på åtteåringer.", "Mats, 33. Svarer «som nevnt i min forrige e-post» på alt."],
   },
+  // inside the school (src/map.ts: buildSchool), open from stage 2
+  {
+    name: "Ida", age: 9, sprite: SPRITES.girl, x: 3.5, y: 9.6, prop: "matpakke", guardian: "Læreren", place: "klasserom", area: "school",
+    future: ["Ida, 37. Spiser kollegenes lunsj fra kjøleskapet og skylder på vaskehjelpen.", "Ida, 44. Sender «Hvem tok yoghurten min?» til hele firmaet."],
+  },
+  {
+    name: "Oskar", age: 11, sprite: SPRITES.boy, x: 9.5, y: 9.6, prop: "lekser", guardian: "Læreren", place: "klasserom", area: "school",
+    future: ["Oskar, 39. Revisor. Finner feil i alt, også i bryllupstalen din.", "Oskar, 46. Retter skrivefeil i kommentarfeltet til NRK."],
+  },
+  {
+    name: "Nora", age: 10, sprite: SPRITES.girl2, x: 14.5, y: 2.9, prop: "kort", guardian: "Rektor", place: "korridor", area: "school",
+    future: ["Nora, 35. Selger «sjeldne» NFT-er til pensjonister.", "Nora, 42. Bytter alltid til seg det beste stykket av kaka."],
+  },
+  {
+    name: "Theo", age: 8, sprite: SPRITES.boy, x: 17.5, y: 9.4, prop: "fotball", guardian: "Gymlæreren", place: "gymsal", area: "school",
+    future: ["Theo, 41. Velger alltid lag sist med vilje.", "Theo, 36. Sier «det er bare en lek» når han taper."],
+  },
 ];
 
 export interface AdultDef {
@@ -98,19 +134,29 @@ export interface AdultDef {
   path: { x: number; y: number }[];
   /** For one who stands still: the directions they look in, in turn. */
   looks?: Dir[];
+  /** The map they are on (default: the street). */
+  area?: Area;
 }
 
 export const ADULTS: AdultDef[] = [
   { name: "Naboen", sprite: SPRITES.bald, path: [{ x: 10.5, y: 10.4 }], looks: ["down", "left", "down", "right"] },
   { name: "Pappa", sprite: SPRITES.bald, path: [{ x: 9.5, y: 28.6 }], looks: ["right", "up", "down", "right", "left"] },
   { name: "Vaktmesteren", sprite: SPRITES.janitor, path: [{ x: 30.5, y: 8.6 }, { x: 44.5, y: 8.6 }] },
+  { name: "Læreren", sprite: SPRITES.bald, area: "school", path: [{ x: 6.5, y: 7.2 }], looks: ["down", "left", "down", "right", "up"] },
+  { name: "Rektor", sprite: SPRITES.bald, area: "school", path: [{ x: 3.5, y: 3.4 }, { x: 21.5, y: 3.4 }] },
+  { name: "Gymlæreren", sprite: SPRITES.janitor, area: "school", path: [{ x: 20.5, y: 7.4 }], looks: ["left", "down", "left", "up"] },
 ];
 
 export interface Mission {
+  /** Kids to make cry. */
   need: number;
   days: number;
   kr: number;
   text: string;
+  /** Only kids on this map count. */
+  area?: Area;
+  /** The last job: done by calling the devil with this many souls. It starts the ending. */
+  finale?: number;
 }
 
 export const MISSIONS: Mission[] = [
@@ -118,6 +164,9 @@ export const MISSIONS: Mission[] = [
   { need: 3, days: 90, kr: 20, text: "Tre unger til. Og prøv parken, jeg liker parken." },
   { need: 5, days: 150, kr: 40, text: "Fem unger. Jeg har en investor-presentasjon i helvete på fredag." },
   { need: 8, days: 240, kr: 80, text: "Åtte. Gjør meg stolt, Erling." },
+  { need: 3, days: 120, kr: 60, area: "school", text: "Skolen er åpen for deg nå. Tre unger der inne. Rektor jobber for meg, men det vet han ikke." },
+  { need: 10, days: 300, kr: 120, text: "Ti. Jeg har lovet styret vekst i alle kvartaler." },
+  { need: 0, days: 0, kr: 0, finale: 20, text: "Når du har 20 sjeler, ringer du meg. Da skal vi snakke om kontrakten din." },
 ];
 
 /** A thing for sale on Rema 666, the shop on the office PC. */
@@ -128,6 +177,8 @@ export interface Ware {
   text: string;
   /** A tool you keep (it opens a prank card). */
   item?: Item;
+  /** Used up: each one bought gives this card once, at any kid. */
+  card?: PrankDef;
   /** Suspicion it takes away at once. */
   calm?: number;
   /** Shown, but not for sale yet. */
@@ -137,8 +188,83 @@ export interface Ware {
 export const WARES: Ware[] = [
   { name: "Nål på stang", price: 20, icon: "nal", item: "nal", text: "Til ballonger og fotballer. Holder evig." },
   { name: "Bart og solbriller", price: 25, icon: "bart", calm: 40, text: "Ingen kjenner deg igjen. Mistanken faller med 40." },
-  { name: "Grønnsåpe", price: 15, icon: "sape", soon: true, text: "Gjør sklia til en rakett." },
-  { name: "Sjokolade med chili", price: 10, icon: "sjokolade", soon: true, text: "Ser snill ut. Er det ikke." },
+  {
+    name: "Grønnsåpe", price: 15, icon: "sape", text: "Ett kort: grønnsåpe i skoa. Virker på alle unger.",
+    card: { label: "Grønnsåpe i skoa", icon: "sape", dmg: 2, text: "Det skummer i hvert skritt. Hele gata hører det: squish, squish." },
+  },
+  {
+    name: "Sjokolade med chili", price: 10, icon: "sjokolade", text: "Ett kort: gi bort sjokolade. Ser snill ut. Er det ikke.",
+    card: { label: "Gi bort sjokolade", icon: "sjokolade", dmg: 2, text: "Smil. Så svette. Så en hel liter melk." },
+  },
+];
+
+/** What the game knows when it decides whether a mail arrives. */
+export interface MailFacts {
+  stage: number;
+  missionIdx: number;
+  timesCaught: number;
+  bought: number;
+}
+
+/** E-mail on the office PC. A mail arrives once, when `when` first says yes. A bonus job pays when that kid cries. */
+export interface Mail {
+  id: string;
+  from: string;
+  subject: string;
+  body: string;
+  when: (f: MailFacts) => boolean;
+  bonus?: { kid: string; kr: number; days: number };
+}
+
+export const MAILS: Mail[] = [
+  {
+    id: "kontrakt", from: "Djevelen", subject: "Kontrakten din (kopi)", when: () => true,
+    body: "Punkt 1: Du lever så lenge du gjør barn miserable.\nPunkt 2: Ingen fysisk skade. Det er juks, og det gir dårlige sjeler.\nPunkt 3: Se punkt 1.",
+  },
+  {
+    id: "bank", from: "Helvetes Sparebank", subject: "Renters rente", when: () => true,
+    body: "Penger i Nettbanken vokser med 3 % hvert minutt. Og politiet kan ikke ta dem. Hilsen Helvetes Sparebank, siden år 0.",
+  },
+  {
+    id: "rema", from: "Rema 666", subject: "Takk for handelen", when: (f) => f.bought > 0,
+    body: "Pakken er levert. Vi leverer alt, overalt, alltid. Også til kjellere. Også til deg.",
+  },
+  {
+    id: "facebook", from: "Nabolaget (Facebook-gruppe)", subject: "Mistenkelig mann", when: (f) => f.timesCaught > 0,
+    body: "Har noen sett en voksen mann som snakker med barn ved kiosken? Han så trist ut. Og litt sliten. Hilsen Bente.",
+  },
+  {
+    id: "mats", from: "Djevelen", subject: "Bonus: Mats", when: (f) => f.missionIdx >= 2,
+    body: "Mats scoret tre mål i friminuttet i dag. Det må stoppes. Få ham til å grine: 25 kr og 30 dager ekstra.",
+    bonus: { kid: "Mats", kr: 25, days: 30 },
+  },
+  {
+    id: "skolen", from: "Djevelen", subject: "Skoledøra er åpen", when: (f) => f.stage >= 2,
+    body: "Gratulerer med trinn 2. Døra i skolegården er åpen for deg nå. Rektor går i korridoren. Han ser alt, men forstår lite.",
+  },
+  {
+    id: "oskar", from: "Djevelen", subject: "Bonus: Oskar", when: (f) => f.missionIdx >= 5,
+    body: "Oskar har levert leksene før tiden hele året. Det er unaturlig. Få ham til å grine: 30 kr og 45 dager ekstra.",
+    bonus: { kid: "Oskar", kr: 30, days: 45 },
+  },
+  {
+    id: "reklame", from: "Djevelen", subject: "Reklamebyrået har åpnet", when: (f) => f.stage >= 3,
+    body: "Nå kan du nå mange barn på én gang. Reklamebyrået i kjelleren er åpent. Én løgn på TV er verdt hundre i parken.",
+  },
+];
+
+/** The ad agency in the office (stage 3): each campaign once, many souls at once. */
+export interface Campaign {
+  name: string;
+  price: number;
+  souls: number;
+  text: string;
+}
+
+export const CAMPAIGNS: Campaign[] = [
+  { name: "Plakat: «Leksefri uke er avlyst»", price: 40, souls: 2, text: "Plakatene henger på alle lyktestolper. Klassene sukker i kor." },
+  { name: "Radio: «Isbilen kommer ikke i år»", price: 120, souls: 5, text: "Ingen hører på radio. Men alle foreldre gjør det, og de sier det videre." },
+  { name: "TV: «Sommerferien er flyttet til november»", price: 250, souls: 10, text: "Dagsrevyen tar saken. Statsministeren må svare. Det hjelper ikke." },
 ];
 
 export const HELP = "Piltaster/WASD: gå   E: gjør noe   Esc: lukk   M: musikk av/på";

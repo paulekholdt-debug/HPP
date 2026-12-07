@@ -1,7 +1,7 @@
 // The game: the loop, the scenes (intro, the world, the prank scene, game over), the dialogs.
 import {
-  ADULTS, HELP, KIDS, MISSIONS, PRANKS, SPRITES, STEAL_CANDY,
-  type AdultDef, type Item, type KidDef, type PrankDef,
+  ADULTS, CAMPAIGNS, HELP, KIDS, MAILS, MISSIONS, PRANKS, SPRITES, STEAL_CANDY, WARES,
+  type AdultDef, type Item, type KidDef, type PrankDef, type Ware,
 } from "./content";
 import {
   FONT, MOOD_COLORS, TILE, UI, box, coin, drawMood, drawPerson, drawTile, eye, ghost, hourglass, text, walkFrame, wrap, type Dir,
@@ -11,7 +11,9 @@ import { Music } from "./music";
 import { drawIcon } from "./icons";
 import { Pc } from "./pc";
 import { sfx } from "./sfx";
-import { CHALK, buildOffice, buildStreet, isSolid, type Spot, type TileMap } from "./map";
+import { BOARD, CHALK, GYM_FLOOR, LOCKER, WALL_BARS, buildOffice, buildSchool, buildStreet, isSolid, type Spot, type TileMap } from "./map";
+import { ENDING, ENDING_JOB, ENDING_NO, SCRIPT, type Step } from "./script";
+import { load, save, wipe, type SaveData, type Where } from "./save";
 import {
   DAYS_PER_SOUL, GLAD, MOODS, START, STAGES, addSoul, addSuspicion, caught, formatLifetime, kidCried, lowerMood, passTime, stage,
   type Stats,
@@ -62,6 +64,8 @@ interface Dialog {
 
 interface PrankState {
   kid: Kid;
+  /** Cards that came from a ware (Rema 666): each one used takes one from the stock. */
+  fromWare: Map<PrankDef, Ware>;
   /** The cards in your hand: each prank once a visit. */
   options: PrankDef[];
   sel: number;
@@ -87,6 +91,8 @@ interface Hit {
 }
 
 const SPEED = 4.2;
+/** Interest in the Nettbank: this share a minute. */
+const BANK_RATE = 0.03;
 const CONE_LENGTH = 4.5;
 const CONE_HALF_ANGLE = 0.6;
 const CRY_SECONDS = 60;
@@ -115,9 +121,25 @@ export class Game {
   private kevin = { hired: false, morale: 0, krT: 0, soulT: 0, warned: false };
   private lastStage = 1;
 
-  private street = buildStreet();
-  private office = buildOffice();
-  private where: "street" | "office" = "office";
+  private maps: Record<Where, { map: TileMap; spots: Spot[] }> = { street: buildStreet(), office: buildOffice(), school: buildSchool() };
+  private where: Where = "office";
+  /** Used-up wares in stock, by name. */
+  private stock: Record<string, number> = {};
+  /** Kroner in the Nettbank: grow 3 % a minute, safe from the police. */
+  private bank = 0;
+  private mails: string[] = [];
+  private read: string[] = [];
+  private bonusDone: string[] = [];
+  private campaigns: string[] = [];
+  private timesCaught = 0;
+  private bought = 0;
+  /** Took the devil's job: no end any more. */
+  private hired = false;
+  private saveT = 0;
+  /** A saved game is waiting on the start screen. */
+  private saved: SaveData | null = load();
+  /** What happens when the running cutscene ends. */
+  private afterCutscene: (() => void) | null = null;
   private player: Person = { name: "Erling", sprite: SPRITES.erling, x: 7.5, y: 5.6, dir: "down", moving: false, anim: 0 };
   private kids: Kid[] = [];
   private adults: Adult[] = [];
@@ -170,11 +192,64 @@ export class Game {
       name: def.name, sprite: def.sprite, x: def.path[0].x, y: def.path[0].y, dir: def.looks?.[0] ?? "right",
       moving: false, anim: 0, def, pathI: 0, lookI: 0, wait: 2 + Math.random() * 2, sees: false,
     }));
+    this.stock = {};
+    this.bank = 0;
+    this.mails = [];
+    this.read = [];
+    this.bonusDone = [];
+    this.campaigns = [];
+    this.timesCaught = 0;
+    this.bought = 0;
+    this.hired = false;
     this.dialog = null;
     this.pc = null;
     this.prank = null;
     this.toasts = [];
     this.boom = [];
+  }
+
+  // ---------- saving ----------
+
+  private snapshot(): SaveData {
+    return {
+      stats: { ...this.stats }, items: [...this.items], stock: { ...this.stock },
+      missionIdx: this.missionIdx, missionActive: this.missionActive, missionCount: this.missionCount,
+      kevin: { hired: this.kevin.hired, morale: this.kevin.morale }, lastStage: this.lastStage,
+      where: this.where, x: this.player.x, y: this.player.y, bank: this.bank,
+      mails: [...this.mails], read: [...this.read], bonusDone: [...this.bonusDone], campaigns: [...this.campaigns],
+      timesCaught: this.timesCaught, bought: this.bought, hired: this.hired,
+    };
+  }
+
+  private restore(d: SaveData): void {
+    this.reset();
+    this.stats = { ...d.stats };
+    this.items = new Set(d.items.filter((i): i is Item => i === "nal"));
+    this.stock = { ...d.stock };
+    this.missionIdx = Math.min(d.missionIdx, MISSIONS.length);
+    this.missionActive = d.missionActive && this.missionIdx < MISSIONS.length;
+    this.missionCount = d.missionCount;
+    this.kevin = { hired: d.kevin.hired, morale: d.kevin.morale, krT: 0, soulT: 0, warned: false };
+    this.lastStage = d.lastStage;
+    this.where = d.where;
+    Object.assign(this.player, { x: d.x, y: d.y, dir: "down", moving: false });
+    if (isSolid(this.map(), d.x, d.y)) {
+      this.where = "office";
+      Object.assign(this.player, { x: 7.5, y: 5.6 });
+    }
+    this.bank = d.bank;
+    this.mails = [...d.mails];
+    this.read = [...d.read];
+    this.bonusDone = [...d.bonusDone];
+    this.campaigns = [...d.campaigns];
+    this.timesCaught = d.timesCaught;
+    this.bought = d.bought;
+    this.hired = d.hired;
+  }
+
+  /** Save now (only while playing). */
+  private store(): void {
+    if (this.scene === "world" || this.scene === "prank") save(this.snapshot());
   }
 
   private resize(): void {
@@ -233,10 +308,22 @@ export class Game {
     if (this.scene !== "cutscene" && this.hit("m")) this.music.toggle();
 
     if (this.scene === "intro") {
-      if (this.confirm()) {
-        // Enter is the click the browser needs before it plays sound.
-        this.cutscene = new Cutscene(import.meta.env.BASE_URL);
-        this.scene = "cutscene";
+      // Enter is the click the browser needs before it plays sound.
+      if (this.saved && this.confirm()) {
+        this.restore(this.saved);
+        this.saved = null;
+        this.scene = "world";
+        this.toast("Velkommen tilbake, Erling.");
+      } else if (this.hit(this.saved ? "n" : "enter", "e", " ")) {
+        wipe();
+        this.saved = null;
+        this.reset();
+        this.playCutscene(SCRIPT, false, () => {
+          this.scene = "world";
+          this.toast("Telefonen ringer. Gå bort til den røde telefonen og trykk E.");
+          sfx("phone", 0.5);
+          this.store();
+        });
       }
       return;
     }
@@ -244,9 +331,9 @@ export class Game {
       this.cutscene!.update(dt, this.pressed);
       if (this.cutscene!.done) {
         this.cutscene = null;
-        this.scene = "world";
-        this.toast("Telefonen ringer. Gå bort til den røde telefonen og trykk E.");
-        sfx("phone", 0.5);
+        const after = this.afterCutscene;
+        this.afterCutscene = null;
+        after?.();
       }
       return;
     }
@@ -298,9 +385,22 @@ export class Game {
     const st = stage(this.stats.sjeler);
     if (st > this.lastStage) {
       this.lastStage = st;
-      this.toast(`Trinn ${st}: ${STAGES[st - 1].navn}! Rekrutteringen på kontoret er åpen.`);
+      this.toast(`Trinn ${st}: ${STAGES[st - 1].navn}! ${STAGES[st - 1].opens}`);
     }
+    this.bank *= 1 + BANK_RATE * (dt / 60);
+    this.checkMail();
+    this.saveT += dt;
+    if (this.saveT >= 5) { this.saveT = 0; this.store(); }
     if (this.stats.dager <= 0) this.gameOver();
+  }
+
+  private checkMail(): void {
+    const facts = { stage: stage(this.stats.sjeler), missionIdx: this.missionIdx, timesCaught: this.timesCaught, bought: this.bought };
+    for (const m of MAILS) {
+      if (this.mails.includes(m.id) || !m.when(facts)) continue;
+      this.mails.push(m.id);
+      if (this.mails.length > 2) { this.toast(`Ny e-post på PC-en: «${m.subject}»`); sfx("blip", 0.5); }
+    }
   }
 
   private updateWorld(dt: number): void {
@@ -312,10 +412,10 @@ export class Game {
     if (this.keys.has("arrowdown") || this.keys.has("s")) dy += 1;
     this.move(p, dx, dy, SPEED, dt);
 
-    if (this.where === "street") {
-      for (const k of this.kids) this.updateKid(k, dt);
-      for (const a of this.adults) this.updateAdult(a, dt);
-      const watcher = this.adults.find((a) => a.sees);
+    if (this.where !== "office") {
+      for (const k of this.kidsHere()) this.updateKid(k, dt);
+      for (const a of this.adultsHere()) this.updateAdult(a, dt);
+      const watcher = this.adultsHere().find((a) => a.sees);
       if (watcher) {
         this.stats = addSuspicion(this.stats, 14 * dt);
         if (this.time - this.seenToast > 5) { this.seenToast = this.time; this.toast(`${watcher.name} ser deg!`); }
@@ -331,7 +431,15 @@ export class Game {
   }
 
   private map(): TileMap {
-    return this.where === "street" ? this.street.map : this.office.map;
+    return this.maps[this.where].map;
+  }
+
+  private kidsHere(): Kid[] {
+    return this.kids.filter((k) => (k.def.area ?? "street") === this.where);
+  }
+
+  private adultsHere(): Adult[] {
+    return this.adults.filter((a) => (a.def.area ?? "street") === this.where);
   }
 
   private move(p: Person, dx: number, dy: number, speed: number, dt: number): void {
@@ -402,13 +510,13 @@ export class Game {
   private nearest(): { kind: "kid"; kid: Kid; d: number } | { kind: "spot"; spot: Spot; d: number } | null {
     const p = this.player;
     let best: { kind: "kid"; kid: Kid; d: number } | { kind: "spot"; spot: Spot; d: number } | null = null;
-    if (this.where === "street") {
-      for (const k of this.kids) {
+    if (this.where !== "office") {
+      for (const k of this.kidsHere()) {
         const d = Math.hypot(k.x - p.x, k.y - p.y);
         if (d < 1.5 && (!best || d < best.d)) best = { kind: "kid", kid: k, d };
       }
     }
-    const spots = this.where === "street" ? this.street.spots : this.office.spots;
+    const spots = this.maps[this.where].spots;
     for (const s of spots) {
       const d = Math.hypot(s.x + 0.5 - p.x, s.y + 0.5 - p.y);
       if (d < 1.45 && (!best || d < best.d)) best = { kind: "spot", spot: s, d };
@@ -418,6 +526,7 @@ export class Game {
 
   private getCaught(): void {
     this.stats = caught(this.stats);
+    this.timesCaught++;
     sfx("caught", 0.8);
     this.where = "office";
     Object.assign(this.player, { x: 7.5, y: 7.6, dir: "up" });
@@ -428,6 +537,7 @@ export class Game {
   }
 
   private gameOver(): void {
+    wipe();
     this.scene = "gameover";
     this.dialog = null;
     this.prank = null;
@@ -436,6 +546,47 @@ export class Game {
     this.boom = Array.from({ length: 160 }, (_, i) => {
       const a = Math.random() * Math.PI * 2, v = 150 + Math.random() * 600;
       return { x: this.w / 2, y: this.h / 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, c: colors[i % colors.length], life: 1 + Math.random() };
+    });
+  }
+
+  // ---------- the ending ----------
+
+  private playCutscene(script: Step[], devilThere: boolean, after: () => void): void {
+    this.cutscene = new Cutscene(import.meta.env.BASE_URL, script, devilThere);
+    this.afterCutscene = after;
+    this.scene = "cutscene";
+  }
+
+  private startEnding(): void {
+    this.store();
+    this.playCutscene(ENDING, false, () => {
+      this.scene = "world";
+      this.openDialog("Djevelen venter på svar", ["Fast stilling i helvete, for alltid. Eller tolv vanlige måneder, og så er det slutt."], [
+        {
+          label: "Ta jobben",
+          act: () => this.playCutscene(ENDING_JOB, true, () => {
+            this.hired = true;
+            this.missionIdx = MISSIONS.length;
+            this.missionActive = false;
+            this.scene = "world";
+            this.stats = { ...this.stats, dager: this.stats.dager + 3650 };
+            this.openDialog("Slutt (nesten)", [
+              "Erling ble mellomleder i helvete. Han fikk ti år ekstra som signeringsbonus.",
+              `Han fikk ${this.stats.grat} unger til å grine og samlet ${this.stats.sjeler} sjeler.`,
+              "Du kan spille videre så lenge du vil.",
+            ]);
+            this.store();
+          }),
+        },
+        {
+          label: "Riv kontrakten",
+          act: () => this.playCutscene(ENDING_NO, true, () => {
+            wipe();
+            this.reset();
+            this.scene = "intro";
+          }),
+        },
+      ], "devil");
     });
   }
 
@@ -484,16 +635,52 @@ export class Game {
         this.where = "street";
         Object.assign(this.player, { x: 40.5, y: 30.2, dir: "down" });
         break;
+      case "school":
+        if (stage(this.stats.sjeler) < 2) {
+          this.openDialog("Skoledøra", [`Låst. Åpner på trinn 2 (Nabolaget): ${STAGES[1].sjeler} sjeler. Du har ${this.stats.sjeler}.`]);
+        } else {
+          this.where = "school";
+          Object.assign(this.player, { x: 1.6, y: 2.8, dir: "right" });
+        }
+        break;
+      case "leaveSchool":
+        this.where = "street";
+        Object.assign(this.player, { x: 37.5, y: 7.7, dir: "down" });
+        break;
       case "kiosk":
         this.openDialog("Kiosken", ["Stengt. Det henger en lapp i vinduet: «Godteritjuv i området. Vær på vakt.»"]);
         break;
       case "pc": this.openPc(); break;
       case "phone": this.phone(); break;
       case "hire": this.hire(); break;
-      case "ads":
-        this.openDialog("Reklamebyrå", ["Låst til trinn 4 (Landet).", "Her kan du senere kjøpe kampanjer som «Julenissen finnes ikke»."]);
-        break;
+      case "ads": this.ads(); break;
     }
+  }
+
+  private ads(): void {
+    if (stage(this.stats.sjeler) < 3) {
+      this.openDialog("Reklamebyrå", [`Låst. Åpner på trinn 3 (Byen): ${STAGES[2].sjeler} sjeler. Du har ${this.stats.sjeler}.`]);
+      return;
+    }
+    this.openDialog("Reklamebyrå", [`Én løgn, mange unger. Du har ${this.stats.kroner} kr.`], [
+      ...CAMPAIGNS.map((c) => {
+        const done = this.campaigns.includes(c.name);
+        return {
+          label: done ? `${c.name} (kjørt)` : `${c.name}: ${c.price} kr, +${c.souls} sjeler`,
+          disabled: done || this.stats.kroner < c.price,
+          act: () => {
+            this.stats = { ...this.stats, kroner: this.stats.kroner - c.price };
+            for (let i = 0; i < c.souls; i++) this.stats = addSoul(this.stats);
+            this.stats = { ...this.stats, grat: this.stats.grat + c.souls };
+            this.campaigns.push(c.name);
+            sfx("soul", 0.8);
+            this.openDialog("Kampanjen er ute", [c.text, "", `+${c.souls} sjeler, +${c.souls * DAYS_PER_SOUL} dager livstid.`]);
+            this.store();
+          },
+        };
+      }),
+      { label: "Lukk", act: () => {} },
+    ]);
   }
 
   private openPc(): void {
@@ -501,10 +688,29 @@ export class Game {
       kroner: () => this.stats.kroner,
       mistanke: () => this.stats.mistanke,
       has: (i) => this.items.has(i),
+      stock: (w) => this.stock[w.name] ?? 0,
       buy: (w) => {
         this.stats = addSuspicion({ ...this.stats, kroner: this.stats.kroner - w.price }, -(w.calm ?? 0));
         if (w.item) this.items.add(w.item);
+        if (w.card) this.stock[w.name] = (this.stock[w.name] ?? 0) + 1;
+        this.bought++;
         sfx("coin");
+        this.store();
+      },
+      mails: () => MAILS.filter((m) => this.mails.includes(m.id)).reverse(),
+      isRead: (id) => this.read.includes(id),
+      markRead: (id) => { if (!this.read.includes(id)) this.read.push(id); },
+      bonusDone: (kid) => this.bonusDone.includes(kid),
+      bank: () => this.bank,
+      bankRate: BANK_RATE,
+      move: (kr) => {
+        // kr > 0 puts cash in the bank, kr < 0 takes it out; never more than there is
+        const amount = kr > 0 ? Math.min(kr, this.stats.kroner) : -Math.min(-kr, Math.floor(this.bank));
+        if (amount === 0) return;
+        this.stats = { ...this.stats, kroner: this.stats.kroner - amount };
+        this.bank = Math.max(0, this.bank + amount);
+        sfx("coin", 0.5);
+        this.store();
       },
       hit: (...k) => this.hit(...k),
       confirm: () => this.confirm(),
@@ -515,6 +721,20 @@ export class Game {
 
   private phone(): void {
     const m = MISSIONS[this.missionIdx];
+    if (m?.finale) {
+      if (this.stats.sjeler >= m.finale) {
+        this.openDialog("Djevelen", ["«Tjue sjeler. Bli der du er. Jeg kommer ned.»"], [
+          { label: "Jeg venter.", act: () => this.startEnding() },
+        ], "devil");
+      } else {
+        this.openDialog("Djevelen", [`«${m.text}»`, `Du har ${this.stats.sjeler} av ${m.finale} sjeler.`], [], "devil");
+      }
+      return;
+    }
+    if (this.hired) {
+      this.openDialog("Djevelen", ["«Du jobber for meg nå, Erling. Fortsett sånn. Kaffemaskinen er fortsatt lunken.»"], [], "devil");
+      return;
+    }
     if (this.missionActive && m) {
       this.openDialog("Djevelen", [`«${this.missionCount} av ${m.need}. Jeg venter.»`], [], "devil");
     } else if (m) {
@@ -574,9 +794,13 @@ export class Game {
     k.dir = "down";
     const options: PrankDef[] = [...PRANKS[k.def.prop]];
     if (k.candy) options.push(STEAL_CANDY);
+    const fromWare = new Map<PrankDef, Ware>();
+    for (const w of WARES) {
+      if (w.card && (this.stock[w.name] ?? 0) > 0) { options.push(w.card); fromWare.set(w.card, w); }
+    }
     const rounds = guardian ? 1 + Math.floor(Math.random() * 3) : null;
     this.prank = {
-      kid: k, options, sel: 0,
+      kid: k, options, sel: 0, fromWare,
       log: [`${k.name} (${k.def.age}) ${introLine(k.def.prop)}`, "Spill et kort. Hvert kort kan brukes én gang."],
       rounds, maxRounds: rounds ?? 0,
       guardian: guardian?.name ?? null,
@@ -619,6 +843,8 @@ export class Game {
     const change = `Humør: ${MOODS[before]} → ${MOODS[k.mood]}${o.kr ? `. Du tar ${o.kr} kr` : ""}.`;
     if (o.kr) this.stats = { ...this.stats, kroner: this.stats.kroner + o.kr };
     if (o === STEAL_CANDY) k.candy = false;
+    const ware = pr.fromWare.get(o);
+    if (ware) this.stock[ware.name] = Math.max(0, (this.stock[ware.name] ?? 0) - 1);
     if (o.takesProp) pr.propGone = true;
     if (o.sound) sfx(o.sound);
     if (o.kr) sfx("coin", 0.6);
@@ -639,7 +865,9 @@ export class Game {
       };
       pr.ended = true;
       pr.cried = true;
-      this.countMission();
+      this.countMission(k);
+      this.payBonus(k);
+      this.store();
       return;
     }
     pr.log = [o.text, `${change}`];
@@ -669,9 +897,19 @@ export class Game {
     }
   }
 
-  private countMission(): void {
+  /** A bonus job from a mail: that kid has cried. */
+  private payBonus(k: Kid): void {
+    const mail = MAILS.find((m) => m.bonus?.kid === k.name && this.mails.includes(m.id));
+    if (!mail?.bonus || this.bonusDone.includes(k.name)) return;
+    this.bonusDone.push(k.name);
+    this.stats = { ...this.stats, kroner: this.stats.kroner + mail.bonus.kr, dager: this.stats.dager + mail.bonus.days };
+    this.toast(`Bonus fra djevelen: +${mail.bonus.kr} kr og ${mail.bonus.days} dager.`);
+  }
+
+  private countMission(k: Kid): void {
     if (!this.missionActive) return;
     const m = MISSIONS[this.missionIdx];
+    if (m.area && (k.def.area ?? "street") !== m.area) return;
     this.missionCount++;
     if (this.missionCount >= m.need) {
       this.missionActive = false;
@@ -713,7 +951,7 @@ export class Game {
     const viewH = this.h - top;
     const cx = mapW <= this.w ? (mapW - this.w) / 2 : clamp(p.x * ts - this.w / 2, 0, mapW - this.w);
     const cy = mapH <= viewH ? (mapH - viewH) / 2 - top : clamp(p.y * ts - viewH / 2, 0, mapH - viewH) - top;
-    g.fillStyle = this.where === "office" ? "#111827" : "#2f5d2a";
+    g.fillStyle = this.where === "street" ? "#2f5d2a" : "#111827";
     g.fillRect(0, 0, this.w, this.h);
 
     const x0 = Math.max(0, Math.floor(cx / ts)), x1 = Math.min(m.w - 1, Math.floor((cx + this.w) / ts));
@@ -723,24 +961,24 @@ export class Game {
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) drawTile(g, m.obj[y * m.w + x], sx(x), sy(y), ts);
 
     const people: { y: number; draw: () => void }[] = [];
-    if (this.where === "street") {
-      const emma = this.kids.find((k) => k.def.prop === "kritt");
+    if (this.where !== "office") {
+      const emma = this.kidsHere().find((k) => k.def.prop === "kritt");
       if (emma) drawTile(g, CHALK, sx(emma.def.x - 0.5), sy(emma.def.y - 0.2), ts);
-      for (const a of this.adults) this.drawCone(a, sx, sy, ts);
-      for (const k of this.kids) people.push({ y: k.y, draw: () => this.drawKid(k, sx, sy, ts) });
-      for (const a of this.adults) people.push({ y: a.y, draw: () => this.drawPersonAt(a, sx, sy, ts) });
+      for (const a of this.adultsHere()) this.drawCone(a, sx, sy, ts);
+      for (const k of this.kidsHere()) people.push({ y: k.y, draw: () => this.drawKid(k, sx, sy, ts) });
+      for (const a of this.adultsHere()) people.push({ y: a.y, draw: () => this.drawPersonAt(a, sx, sy, ts) });
     }
     people.push({ y: p.y, draw: () => this.drawPersonAt(p, sx, sy, ts) });
     people.sort((a, b) => a.y - b.y).forEach((o) => o.draw());
 
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) drawTile(g, m.over[y * m.w + x], sx(x), sy(y), ts);
 
-    if (this.where === "street") {
-      for (const k of this.kids) {
+    if (this.where !== "office") {
+      for (const k of this.kidsHere()) {
         drawMood(g, k.mood, sx(k.x), sy(k.y) - ts * 1.05, Math.max(2, S - 0.5));
         text(g, k.name, sx(k.x), sy(k.y) + 14, 12, "#fff", "center", true);
       }
-      for (const a of this.adults) {
+      for (const a of this.adultsHere()) {
         if (a.sees) text(g, "!", sx(a.x), sy(a.y) - ts * 1.05, 26, "#ef4444", "center", true);
         text(g, a.name, sx(a.x), sy(a.y) + 14, 11, "#e5e7eb", "center");
       }
@@ -751,8 +989,8 @@ export class Game {
         pc: [0.5, 1.5, "center"], phone: [0.5, 1.5, "center"], hire: [0.5, 1.5, "center"],
         ads: [-0.15, 0.6, "right"], exit: [0.5, -0.25, "center"],
       };
-      for (const s of this.office.spots) {
-        const locked = (s.id === "hire" && stage(this.stats.sjeler) < 2) || s.id === "ads";
+      for (const s of this.maps.office.spots) {
+        const locked = (s.id === "hire" && stage(this.stats.sjeler) < 2) || (s.id === "ads" && stage(this.stats.sjeler) < 3);
         const [ox, oy, align] = at[s.id] ?? [0.5, 1.4, "center"];
         text(g, `${locked ? "[låst] " : ""}${s.label}`, sx(s.x + ox), sy(s.y + oy), 12, locked ? "#9ca3af" : "#fde68a", align, true);
       }
@@ -879,9 +1117,26 @@ export class Game {
     // the place: sky, a strip of the place, ground
     g.fillStyle = "#bfe3f5"; g.fillRect(0, 0, W, H);
     const t = 64;
+    const indoor = { klasserom: BOARD, korridor: LOCKER, gymsal: WALL_BARS } as Partial<Record<KidDef["place"], number>>;
+    const wallTile = indoor[k.def.place];
+    if (wallTile !== undefined) {
+      g.fillStyle = "#4b4453"; g.fillRect(0, 0, W, floorY);
+      const floorTile = k.def.place === "gymsal" ? GYM_FLOOR : 117;
+      for (let x = 0; x < W; x += t) {
+        for (let y = floorY - big * 1.9 + 2 * t; y < floorY; y += t) drawTile(g, floorTile, x, y, t);
+        if (wallTile === BOARD) continue;
+        drawTile(g, wallTile, x, floorY - big * 1.9, t);
+        drawTile(g, wallTile, x, floorY - big * 1.9 + t, t);
+      }
+      if (wallTile === BOARD) {
+        // one blackboard in the middle of the wall
+        const bt = 2 * t, bx0 = Math.round(W * 0.42 / bt) * bt;
+        for (let x = bx0; x < bx0 + 3 * bt; x += bt) drawTile(g, BOARD, x, floorY - big * 1.9 - t * 0.2, bt);
+      }
+    }
     const back = k.def.place === "skolegard" ? 72 : 28;
     const floor = k.def.place === "park" ? 28 : k.def.place === "skolegard" ? 109 : 36;
-    for (let x = 0; x < W; x += t) {
+    for (let x = 0; wallTile === undefined && x < W; x += t) {
       drawTile(g, back, x, floorY - big * 1.9, t);
       drawTile(g, back, x, floorY - big * 1.9 + t, t);
       for (let y = floorY - big * 1.9 + 2 * t; y < floorY; y += t) drawTile(g, floor, x, y, t);
@@ -1027,8 +1282,17 @@ export class Game {
     y += 6;
     text(g, "Skru på lyden.", W / 2, y, 16, "#fca5a5", "center"); y += 20;
     drawPerson(g, SPRITES.erling, "down", 0, W / 2, y + 70, 64);
-    if (Math.floor(this.time * 2) % 2 === 0) text(g, "Trykk Enter for å begynne", W / 2, y + 120, 20, "#fff", "center", true);
-    this.hits.push({ x: 0, y: 0, w: W, h: H, fn: () => { this.pressed.add("enter"); } });
+    if (this.saved) {
+      const st = this.saved.stats;
+      text(g, `Lagret spill: ${st.sjeler} sjeler, ${st.kroner} kr, ${formatLifetime(st.dager)} igjen`, W / 2, y + 120, 16, "#fca5a5", "center");
+      if (Math.floor(this.time * 2) % 2 === 0) text(g, "Enter: fortsett", W / 2, y + 152, 20, "#fff", "center", true);
+      text(g, "N: nytt spill", W / 2, y + 182, 16, "#e5e7eb", "center");
+      this.hits.push({ x: 0, y: y + 130, w: W, h: 30, fn: () => { this.pressed.add("enter"); } });
+      this.hits.push({ x: 0, y: y + 164, w: W, h: 30, fn: () => { this.pressed.add("n"); } });
+    } else {
+      if (Math.floor(this.time * 2) % 2 === 0) text(g, "Trykk Enter for å begynne", W / 2, y + 120, 20, "#fff", "center", true);
+      this.hits.push({ x: 0, y: 0, w: W, h: H, fn: () => { this.pressed.add("enter"); } });
+    }
   }
 
   private renderGameOver(): void {
@@ -1047,6 +1311,9 @@ export class Game {
 
 function introLine(prop: KidDef["prop"]): string {
   switch (prop) {
+    case "matpakke": return "åpner matpakka. Brunost, akkurat som hun liker.";
+    case "lekser": return "viser fram leksene. Alt er riktig.";
+    case "kort": return "sorterer samlekortene sine. Hun mangler bare ett.";
     case "kritt": return "tegner en regnbue med kritt.";
     case "is": return "spiser is. Den har tre kuler.";
     case "ballong": return "har en rød ballong. Den er helt ny.";
@@ -1063,6 +1330,15 @@ function drawProp(g: CanvasRenderingContext2D, prop: KidDef["prop"], x: number, 
     g.beginPath(); g.moveTo(x, y - 2 * px); g.lineTo(x + px, y - 14 * px); g.stroke();
     g.fillStyle = "#ef4444"; g.beginPath(); g.ellipse(x + px, y - 18 * px, 4 * px, 5 * px, 0, 0, Math.PI * 2); g.fill();
     g.fillStyle = "#fca5a5"; g.fillRect(x - px, y - 21 * px, px, 2 * px);
+  } else if (prop === "matpakke") {
+    g.fillStyle = "#3b82f6"; g.fillRect(x - 3 * px, y - 2 * px, 6 * px, 4 * px);
+    g.fillStyle = "#bfdbfe"; g.fillRect(x - 3 * px, y - 2 * px, 6 * px, px);
+  } else if (prop === "lekser") {
+    g.fillStyle = "#f9fafb"; g.fillRect(x - 2 * px, y - 5 * px, 5 * px, 7 * px);
+    g.fillStyle = "#9ca3af"; for (let k = 0; k < 3; k++) g.fillRect(x - px, y - 4 * px + k * 2 * px, 3 * px, px / 2 + 0.5);
+  } else if (prop === "kort") {
+    g.fillStyle = "#facc15"; g.fillRect(x - 2 * px, y - 4 * px, 4 * px, 6 * px);
+    g.fillStyle = "#ef4444"; g.fillRect(x - px, y - 3 * px, 2 * px, 2 * px);
   } else if (prop === "fotball") {
     g.fillStyle = "#f9fafb"; g.beginPath(); g.arc(x, y + 2 * px, 3 * px, 0, Math.PI * 2); g.fill();
     g.fillStyle = "#111"; g.fillRect(x - px / 2, y + 1.5 * px, px, px);

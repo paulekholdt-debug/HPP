@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { DEVIL, DEVIL_COLORS, SCRIPT } from "./script";
+import { DEVIL, DEVIL_COLORS, ENDING, ENDING_JOB, ENDING_NO, SCRIPT } from "./script";
 
-describe("the opening animation", () => {
+describe("the animations", () => {
   it("has a voice file for every line", () => {
     const files = Object.keys(import.meta.glob("../public/audio/intro/*.mp3"));
-    for (const s of SCRIPT) {
+    for (const s of [...SCRIPT, ...ENDING, ...ENDING_JOB, ...ENDING_NO]) {
       if (s.kind === "line") expect(files, s.audio).toContain(`../public/audio/intro/${s.audio}.mp3`);
     }
   });
