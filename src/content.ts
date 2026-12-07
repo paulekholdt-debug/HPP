@@ -114,7 +114,7 @@ export interface Mission {
 }
 
 export const MISSIONS: Mission[] = [
-  { need: 2, days: 60, kr: 10, text: "Første oppdrag: få to unger til å grine. Fort. Jeg har ikke hele evigheten. Det har bare du." },
+  { need: 2, days: 60, kr: 10, text: "Første oppdrag: få to unger til å grine. Og fort. Det er din klokke som tikker, ikke min." },
   { need: 3, days: 90, kr: 20, text: "Tre unger til. Og prøv parken, jeg liker parken." },
   { need: 5, days: 150, kr: 40, text: "Fem unger. Jeg har en investor-presentasjon i helvete på fredag." },
   { need: 8, days: 240, kr: 80, text: "Åtte. Gjør meg stolt, Erling." },
